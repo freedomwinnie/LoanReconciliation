@@ -1,0 +1,40 @@
+<div>
+  <button (click)="setFilter(undefined)">All</button>
+  <button (click)="setFilter('Open')">Open</button>
+  <button (click)="setFilter('Resolved')">Resolved</button>
+</div>
+
+@if (loading()) {
+  <p>Loading...</p>
+} @else if (error()) {
+  <p>{{ error() }}</p>
+} @else if (exceptions().length == 0) {
+  <p>No exceptions found.</p>
+} @else {
+  <table>
+    <thead>
+      <tr>
+        <td>ID</td>
+        <td>Loan</td>
+        <td>Calculated</td>
+        <td>Reported</td>
+        <td>Difference</td>
+        <td>Status</td>
+      </tr>
+    </thead>
+    <tbody>
+      @for (e of exceptions(); track e.id) {
+        <tr>
+          <td>
+            <a [routerLink]="['/exceptions', e.id]">{{ e.id }}</a>
+          </td>
+          <td>{{ e.loanId }}</td>
+          <td>{{ formatCents(e.calculatedBalanceCents) }}</td>
+          <td>{{ formatCents(e.reportedBalanceCents) }}</td>
+          <td>{{ formatCents(e.differenceCents) }}</td>
+          <td>{{ e.status }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

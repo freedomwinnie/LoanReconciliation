@@ -1,0 +1,25 @@
+<a routerLink="/">back to list</a>
+
+@if (loading()) {
+  <p>Loading...</p>
+} @else if (exception(); as e) {
+  <h2>Exception # {{ e.id }} - Loan {{ e.loanId }}</h2>
+  <p>Status: {{ e.status }}</p>
+  <p>Calculated: {{ formatCents(e.calculatedBalanceCents) }}</p>
+  <p>Reported: {{ formatCents(e.reportedBalanceCents) }}</p>
+  <p>Difference: {{ formatCents(e.differenceCents) }}</p>
+
+  @if (e.status === 'Open') {
+    <label
+      >Resolution note
+      <input [ngModel]="note()" (ngModelChange)="note.set($event)" />
+    </label>
+    <button (click)="resolve()" [disabled]="submitting()">Resolve exception</button>
+  } @else {
+    <p>Resolved at: {{ e.resolvedAtUtc | date: 'medium' }}</p>
+    <p>Note: {{ e.resolutionNote }}</p>
+  }
+}
+@if (error()) {
+  <p>{{ error() }}</p>
+}

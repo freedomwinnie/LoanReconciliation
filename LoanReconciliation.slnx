@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LoanReconciliation.Api/LoanReconciliation.Api.csproj" />
+    <Project Path="src/LoanReconciliation.Console/LoanReconciliation.Console.csproj" />
+    <Project Path="src/LoanReconciliation.Core/LoanReconciliation.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LoanReconciliation.Tests/LoanReconciliation.Tests.csproj" />
+  </Folder>
+</Solution>

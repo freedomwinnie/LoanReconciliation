@@ -1,0 +1,85 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ExceptionApi } from '../exception-api';
+import { ReconciliationException } from '../reconciliation-exception';
+import { DatePipe } from '@angular/common';
+
+@Component({
+  imports: [FormsModule, RouterLink, DatePipe],
+  selector: 'app-exception-details',
+  styleUrl: './exception-details.css',
+  templateUrl: './exception-details.html',
+})
+export class ExceptionDetails {
+  private api = inject(ExceptionApi);
+  private route = inject(ActivatedRoute)
+
+  exception = signal<ReconciliationException | null>(null);
+  loading = signal(false);
+  error = signal<string | null>(null);
+  note = signal('');
+  submitting = signal(false);
+
+  constructor() {
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+    this.load(id);
+  }
+
+  formatCents(cents: number): string {
+    return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' })
+      .format(cents / 100);
+  }
+
+  resolve() {
+    const current = this.exception();
+    if (!current) return;
+
+    const note = this.note().trim();
+    if (!note) {
+      this.error.set('Resolution note is required.');
+      return;
+    }
+
+    this.submitting.set(true);
+    this.error.set(null);
+
+    this.api.resolve(current.id, note).subscribe({
+      next: data => {
+        this.exception.set(data);
+        this.submitting.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 409) {
+          this.error.set('The exception has already been resolved.');
+        }
+        else {
+          this.error.set('Failed to resolve the exception');
+        }
+        this.submitting.set(false);
+      }
+
+    })
+  }
+
+
+  private load(id: number) {
+    this.loading.set(true);
+    this.api.getById(id).subscribe({
+      next: data => {
+        this.exception.set(data);
+        this.loading.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 404) {
+          this.error.set('Exception not found.')
+        } else {
+          this.error.set('Failed to load exception.');
+        }
+        this.loading.set(false);
+      }
+    })
+  }
+
+}
