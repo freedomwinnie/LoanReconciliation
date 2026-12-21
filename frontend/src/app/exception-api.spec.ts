@@ -38,6 +38,19 @@ describe('ExceptionApi', () => {
         req.flush({ id: 2, status: 'Open' })
     })
 
+    it('Reopen Test', ()=>{
+        const note = 'Testing';
+        api.reopen(3, note).subscribe(data =>{
+            expect(data.id).toBe(3);
+            expect(data.status).toBe('Open');
+            expect(data.reopenedNote).toBe('Testing');
+        })
+        const req = httpMock.expectOne('http://localhost:5140/api/exceptions/3/reopen');
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({note:'Testing'})
+        req.flush({id:3, status:'Open',reopenedNote:'Testing'});
+    })
+
     it('Resolve Test', () => {
         const note = 'Testing'
         api.resolve(2, note).subscribe(data => {
@@ -47,6 +60,7 @@ describe('ExceptionApi', () => {
         })
         const req = httpMock.expectOne('http://localhost:5140/api/exceptions/2/resolve');
         expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({note:'Testing'})
         req.flush({ id: 2, status: 'Resolved', resolutionNote: 'Testing' })
     })
 

@@ -18,6 +18,18 @@ public class ExceptionsController : ControllerBase
         _db = db;
     }
 
+    private void AddAudit(int exceptionId, AuditAction action, string note, DateTime time)
+    {
+        _db.AuditRecords.Add(new AuditRecord
+        {
+            ExceptionId = exceptionId,
+            Action = action,
+            Note = note,
+            CreatedAtUtc = time
+        });
+
+    }
+
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ReconciliationException>>> GetAll(
         [FromQuery] ExceptionStatus? status) //optional status
@@ -77,16 +89,47 @@ public class ExceptionsController : ControllerBase
         exception.ResolvedAtUtc = now;
         exception.ResolutionNote = note;
 
-        _db.AuditRecords.Add(new AuditRecord
+        //use AddAudit
+        AddAudit(exception.Id, AuditAction.Resolved, note, now);
+
+        await _db.SaveChangesAsync();
+
+        return Ok(exception);
+    }
+
+    //Post ReOpen based on id
+    [HttpPost("{id}/reopen")]
+    public async Task<ActionResult<ReconciliationException>> Reopen(int id, [FromBody] ReopenExceptionRequest request)
+    {
+        var note = request.Note.Trim();
+
+        if (string.IsNullOrWhiteSpace(note))
         {
-            ExceptionId = exception.Id,
-            Action = AuditAction.Resolved,
-            Note = note,
-            CreatedAtUtc = now
+            return BadRequest("Reopen note is required.");
+        }
+        var exception = await _db.Exceptions.FirstOrDefaultAsync(e => e.Id == id);
+
+        if (exception is null)
+        {
+            return NotFound();
         }
 
-        );
+        if (exception.Status == ExceptionStatus.Open)
+        {
+            return Conflict("Cannot reopen an open exception.");
+        }
 
+        //Exception is resolved
+        var now = DateTime.UtcNow;
+
+        exception.Status = ExceptionStatus.Open;
+        exception.ReopenedAtUtc = now;
+        exception.ReopenedNote = note;
+        //Clear previous Resolution Note and time
+        exception.ResolutionNote = null;
+        exception.ResolvedAtUtc = null;
+
+        AddAudit(exception.Id, AuditAction.Reopened, note, now);
         await _db.SaveChangesAsync();
 
         return Ok(exception);

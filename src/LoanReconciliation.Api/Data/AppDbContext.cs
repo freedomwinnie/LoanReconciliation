@@ -49,6 +49,9 @@ public class AppDbContext : DbContext
             entity.Property(e => e.ResolutionNote).HasMaxLength(1000);
             entity.Property(e => e.CreatedAtUtc).HasConversion(utcConverter);
             entity.Property(e => e.ResolvedAtUtc).HasConversion(utcConverter);
+            //two new fields
+            entity.Property(e => e.ReopenedAtUtc).HasConversion(utcConverter);
+            entity.Property(e => e.ReopenedNote).HasMaxLength(1000);
 
             entity.Ignore(e => e.DifferenceCents);
 

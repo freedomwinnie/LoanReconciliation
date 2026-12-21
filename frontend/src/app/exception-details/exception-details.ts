@@ -24,7 +24,8 @@ export class ExceptionDetails {
   exception = signal<ReconciliationException | null>(null);
   loading = signal(false);
   error = signal<string | null>(null);
-  note = signal('');
+  resolutionNote = signal('');
+  reopenNote = signal('');
   submitting = signal(false);
 
   constructor() {
@@ -37,12 +38,44 @@ export class ExceptionDetails {
       .format(cents / 100);
   }
 
+  reopen(){
+    const current = this.exception();
+    if(!current) return;
+
+    const reopenNote = this.reopenNote().trim();
+
+    if(!reopenNote){
+      this.error.set("Reopen Note is required");
+      return;
+    }
+
+    this.submitting.set(true);
+    this.error.set(null);
+
+    this.api.reopen(current.id, reopenNote).subscribe({
+      next: data => {
+        this.exception.set(data);
+        this.submitting.set(false);
+        this.reopenNote.set('');
+      },
+      error: (e :HttpErrorResponse) =>{
+        if(e.status === 409){
+          this.error.set("This exception is already open.");
+        }else{
+          this.error.set("Failed to reopen the exception.");
+        }
+        this.submitting.set(false);
+      }
+    })
+
+  }
+
   resolve() {
     const current = this.exception();
     if (!current) return;
 
-    const note = this.note().trim();
-    if (!note) {
+    const resolutionNote = this.resolutionNote().trim();
+    if (!resolutionNote) {
       this.error.set('Resolution note is required.');
       return;
     }
@@ -50,10 +83,11 @@ export class ExceptionDetails {
     this.submitting.set(true);
     this.error.set(null);
 
-    this.api.resolve(current.id, note).subscribe({
+    this.api.resolve(current.id, resolutionNote).subscribe({
       next: data => {
         this.exception.set(data);
         this.submitting.set(false);
+        this.resolutionNote.set('');
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 409) {

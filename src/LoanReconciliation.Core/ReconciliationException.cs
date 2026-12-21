@@ -13,5 +13,7 @@ public class ReconciliationException
     public long DifferenceCents =>
     ReconciliationCalculator.CalculateDifferenceCents(CalculatedBalanceCents, ReportedBalanceCents);
 
-
+    // New fileds - ReOpenedAtUtc, ReOpenedNote
+    public string? ReopenedNote { get; set; }
+    public DateTime? ReopenedAtUtc { get; set; }
 }

@@ -17,9 +17,15 @@
       <p>Difference: {{ formatCents(e.differenceCents) }}</p>
 
       @if (e.status === 'Open') {
+        @if (e.reopenedNote) {
+          <p>Reopen Note: {{ e.reopenedNote }}</p>
+        }
+        @if (e.reopenedAtUtc) {
+          <p>Reopened at: {{ e.reopenedAtUtc | date: 'medium' }}</p>
+        }
         <mat-form-field appearance="outline">
           <mat-label>Resolution note</mat-label>
-          <textarea matInput [ngModel]="note()" (ngModelChange)="note.set($event)"></textarea>
+          <textarea matInput [ngModel]="resolutionNote()" (ngModelChange)="resolutionNote.set($event)"></textarea>
         </mat-form-field>
         <div>
           <button mat-flat-button (click)="resolve()" [disabled]="submitting()">Resolve exception</button>
@@ -27,6 +33,13 @@
       } @else {
         <p>Resolved at: {{ e.resolvedAtUtc | date: 'medium' }}</p>
         <p>Note: {{ e.resolutionNote }}</p>
+        <mat-form-field appearance="outline">
+          <mat-label>Reopen note</mat-label>
+          <textarea matInput [ngModel]="reopenNote()" (ngModelChange)="reopenNote.set($event)"></textarea>
+        </mat-form-field>
+        <div>
+          <button mat-flat-button (click)="reopen()" [disabled]="submitting()">Reopen exception</button>
+        </div>
       }
     </mat-card-content>
   </mat-card>

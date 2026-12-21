@@ -25,4 +25,8 @@ export class ExceptionApi {
     resolve(id: number, note: string): Observable<ReconciliationException> {
         return this.http.post<ReconciliationException>(`${this.baseUrl}/${id}/resolve`, { note: note });
     }
+
+    reopen(id: number, note:string): Observable<ReconciliationException>{
+        return this.http.post<ReconciliationException>(`${this.baseUrl}/${id}/reopen`, { note: note })
+    }
 }

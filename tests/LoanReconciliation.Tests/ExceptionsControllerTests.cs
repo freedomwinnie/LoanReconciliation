@@ -99,12 +99,49 @@ public class ExceptionsControllerTests
     }
 
     [Fact]
+    public async Task Reopen_ResolvedException_ReturnsOkAndWritesAudit()
+    {
+        using var context = CreateContext();
+        var controller = new ExceptionsController(context);
+
+        var result = await controller.Reopen(3, new ReopenExceptionRequest { Note = "Further investigation needed." });
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+
+        var exception = Assert.IsAssignableFrom<ReconciliationException>(ok.Value);
+        Assert.Equal(ExceptionStatus.Open, exception.Status);
+        Assert.NotNull(exception.ReopenedAtUtc);
+        Assert.Equal("Further investigation needed.", exception.ReopenedNote);
+        // two fileds need to be null
+        Assert.Null(exception.ResolutionNote);
+        Assert.Null(exception.ResolvedAtUtc);
+
+        var audit = await context.AuditRecords.SingleAsync(a => a.ExceptionId == 3 && a.Action == AuditAction.Reopened);
+        Assert.Equal(AuditAction.Reopened, audit.Action);
+        Assert.Equal("Further investigation needed.", audit.Note);
+    }
+
+    [Fact]
     public async Task Resolve_AlreadyResolved_ReturnsConflictAndDoesNotWriteAudit()
     {
         using var context = CreateContext();
         var controller = new ExceptionsController(context);
 
         var result = await controller.Resolve(3, new ResolveExceptionRequest { Note = "Verified with servicing team." });
+        var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
+
+        Assert.IsType<string>(conflict.Value);
+
+        var number = await context.AuditRecords.CountAsync();
+        Assert.Equal(1, number);
+    }
+
+    [Fact]
+    public async Task Reopen_Open_ReturnsConflictAndDoesNotWriteAudit()
+    {
+        using var context = CreateContext();
+        var controller = new ExceptionsController(context);
+
+        var result = await controller.Reopen(1, new ReopenExceptionRequest { Note = "Further investigation needed." });
         var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
 
         Assert.IsType<string>(conflict.Value);
@@ -127,12 +164,38 @@ public class ExceptionsControllerTests
     }
 
     [Fact]
+    public async Task Reopen_MissingException_ReturnsNotFound()
+    {
+        using var context = CreateContext();
+        var controller = new ExceptionsController(context);
+
+        var result = await controller.Reopen(999, new ReopenExceptionRequest { Note = "Further investigation needed." });
+        Assert.IsType<NotFoundResult>(result.Result);
+
+        var number = await context.AuditRecords.CountAsync();
+        Assert.Equal(1, number);
+    }
+
+    [Fact]
     public async Task Resolve_BlankNote_ReturnsBadRequest()
     {
         using var context = CreateContext();
         var controller = new ExceptionsController(context);
 
         var result = await controller.Resolve(2, new ResolveExceptionRequest { Note = " " });
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+
+        var number = await context.AuditRecords.CountAsync();
+        Assert.Equal(1, number);
+    }
+
+    [Fact]
+    public async Task Reopen_BlankNote_ReturnsBadRequest()
+    {
+        using var context = CreateContext();
+        var controller = new ExceptionsController(context);
+
+        var result = await controller.Reopen(2, new ReopenExceptionRequest { Note = " " });
         Assert.IsType<BadRequestObjectResult>(result.Result);
 
         var number = await context.AuditRecords.CountAsync();

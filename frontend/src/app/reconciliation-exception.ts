@@ -8,4 +8,6 @@ export interface ReconciliationException {
     createdAtUtc: string;
     resolvedAtUtc: string | null;
     resolutionNote: string | null;
+    reopenedAtUtc : string | null;
+    reopenedNote : string | null;
 }
