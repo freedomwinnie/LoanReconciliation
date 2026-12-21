@@ -7,7 +7,7 @@ All data is fictional seed data.
 ## Tech stack
 
 - **Backend:** C# / ASP.NET Core Web API (.NET 10 LTS), EF Core 10, SQL Server 2022
-- **Frontend:** Angular 22 (standalone components, signals), NgRx for list-page state, nginx in the container build
+- **Frontend:** Angular 22 (standalone components, signals), Angular Material, NgRx for list-page state, nginx in the container build
 - **Infrastructure:** Docker Compose (SQL Server + API + web), multi-stage Dockerfiles
 - **Tests:** xUnit (16 backend tests), Vitest (5 frontend tests)
 
@@ -55,11 +55,11 @@ On Windows PowerShell, `npm.cmd` / `ng.cmd` avoid the script execution-policy bl
 
 ## API
 
-| Method | Path | Description | Responses |
-|---|---|---|---|
-| GET | `/api/exceptions` | List exceptions; optional `?status=Open` or `?status=Resolved` filter | 200; 400 for an invalid status value |
-| GET | `/api/exceptions/{id}` | Single exception, including computed `differenceCents` | 200 / 404 |
-| POST | `/api/exceptions/{id}/resolve` | Resolve with JSON body `{ "note": "..." }` | 200 / 400 blank or over-long note / 404 / 409 already resolved |
+| Method | Path                           | Description                                                           | Responses                                                      |
+| ------ | ------------------------------ | --------------------------------------------------------------------- | -------------------------------------------------------------- |
+| GET    | `/api/exceptions`              | List exceptions; optional `?status=Open` or `?status=Resolved` filter | 200; 400 for an invalid status value                           |
+| GET    | `/api/exceptions/{id}`         | Single exception, including computed `differenceCents`                | 200 / 404                                                      |
+| POST   | `/api/exceptions/{id}/resolve` | Resolve with JSON body `{ "note": "..." }`                            | 200 / 400 blank or over-long note / 404 / 409 already resolved |
 
 ## Tests
 
