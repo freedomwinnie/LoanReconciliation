@@ -1,0 +1,9 @@
+mat-form-field {width: 100%;}
+mat-chip.open {
+  background: var(--status-open-bg);
+  color: var(--status-open-fg);
+}
+mat-chip.resolved {
+  background: var(--status-resolved-bg);
+  color: var(--status-resolved-fg);
+}

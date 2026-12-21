@@ -5,9 +5,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ExceptionApi } from '../exception-api';
 import { ReconciliationException } from '../reconciliation-exception';
 import { DatePipe } from '@angular/common';
+import {MatButtonModule} from '@angular/material/button'
+import {MatCardModule} from '@angular/material/card'
+import {MatChipsModule} from '@angular/material/chips'
+import {MatFormFieldModule} from '@angular/material/form-field'
+import {MatInputModule} from '@angular/material/input'
 
 @Component({
-  imports: [FormsModule, RouterLink, DatePipe],
+  imports: [FormsModule, RouterLink, DatePipe,MatButtonModule,MatCardModule,MatChipsModule,MatFormFieldModule,MatInputModule],
   selector: 'app-exception-details',
   styleUrl: './exception-details.css',
   templateUrl: './exception-details.html',

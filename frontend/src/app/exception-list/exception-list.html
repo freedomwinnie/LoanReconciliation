@@ -1,40 +1,69 @@
-<div>
-  <button (click)="setFilter(undefined)">All</button>
-  <button (click)="setFilter('Open')">Open</button>
-  <button (click)="setFilter('Resolved')">Resolved</button>
-</div>
+<mat-card>
+  <mat-card-content>
+    <div>
+      <mat-button-toggle-group [value]="filter()" (change)="setFilter($event.value)">
+        <mat-button-toggle [value]="undefined">All</mat-button-toggle>
+        <mat-button-toggle value="Open">Open</mat-button-toggle>
+        <mat-button-toggle value="Resolved">Resolved</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
 
-@if (loading()) {
-  <p>Loading...</p>
-} @else if (error()) {
-  <p>{{ error() }}</p>
-} @else if (exceptions().length == 0) {
-  <p>No exceptions found.</p>
-} @else {
-  <table>
-    <thead>
-      <tr>
-        <td>ID</td>
-        <td>Loan</td>
-        <td>Calculated</td>
-        <td>Reported</td>
-        <td>Difference</td>
-        <td>Status</td>
-      </tr>
-    </thead>
-    <tbody>
-      @for (e of exceptions(); track e.id) {
-        <tr>
-          <td>
+    @if (loading()) {
+      <p>Loading...</p>
+    } @else if (error()) {
+      <p>{{ error() }}</p>
+    } @else if (exceptions().length == 0) {
+      <p>No exceptions found.</p>
+    } @else {
+      <table mat-table [dataSource]="exceptions()">
+        <ng-container matColumnDef="id">
+          <th mat-header-cell *matHeaderCellDef>ID</th>
+          <td mat-cell *matCellDef="let e">
             <a [routerLink]="['/exceptions', e.id]">{{ e.id }}</a>
           </td>
-          <td>{{ e.loanId }}</td>
-          <td>{{ formatCents(e.calculatedBalanceCents) }}</td>
-          <td>{{ formatCents(e.reportedBalanceCents) }}</td>
-          <td>{{ formatCents(e.differenceCents) }}</td>
-          <td>{{ e.status }}</td>
-        </tr>
-      }
-    </tbody>
-  </table>
-}
+        </ng-container>
+
+        <ng-container matColumnDef="loanId">
+          <th mat-header-cell *matHeaderCellDef>Loan</th>
+          <td mat-cell *matCellDef="let e">
+            {{ e.loanId }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="calculated">
+          <th mat-header-cell *matHeaderCellDef>Calculated</th>
+          <td mat-cell *matCellDef="let e">
+            {{ formatCents(e.calculatedBalanceCents) }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="reported">
+          <th mat-header-cell *matHeaderCellDef>Reported</th>
+          <td mat-cell *matCellDef="let e">
+            {{ formatCents(e.reportedBalanceCents) }}
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="difference">
+          <th mat-header-cell *matHeaderCellDef>Difference</th>
+          <td mat-cell *matCellDef="let e">
+            {{ formatCents(e.differenceCents) }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let e">
+            <mat-chip
+              [class.open]="e.status === 'Open'"
+              [class.resolved]="e.status === 'Resolved'"
+              >{{ e.status }}</mat-chip
+            >
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+      </table>
+    }
+  </mat-card-content>
+</mat-card>

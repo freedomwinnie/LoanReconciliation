@@ -1,25 +1,36 @@
-<a routerLink="/">back to list</a>
+<a mat-button routerLink="/">← Back to list</a>
 
 @if (loading()) {
   <p>Loading...</p>
 } @else if (exception(); as e) {
-  <h2>Exception # {{ e.id }} - Loan {{ e.loanId }}</h2>
-  <p>Status: {{ e.status }}</p>
-  <p>Calculated: {{ formatCents(e.calculatedBalanceCents) }}</p>
-  <p>Reported: {{ formatCents(e.reportedBalanceCents) }}</p>
-  <p>Difference: {{ formatCents(e.differenceCents) }}</p>
+  <mat-card>
+    <mat-card-header>
+      <mat-card-title>Exception # {{ e.id }} - Loan {{ e.loanId }}</mat-card-title>
+    </mat-card-header>
 
-  @if (e.status === 'Open') {
-    <label
-      >Resolution note
-      <input [ngModel]="note()" (ngModelChange)="note.set($event)" />
-    </label>
-    <button (click)="resolve()" [disabled]="submitting()">Resolve exception</button>
-  } @else {
-    <p>Resolved at: {{ e.resolvedAtUtc | date: 'medium' }}</p>
-    <p>Note: {{ e.resolutionNote }}</p>
-  }
+    <mat-card-content>
+      <p>
+        <mat-chip [class.open]="e.status === 'Open'" [class.resolved]="e.status === 'Resolved'">{{ e.status }}</mat-chip>
+      </p>
+      <p>Calculated: {{ formatCents(e.calculatedBalanceCents) }}</p>
+      <p>Reported: {{ formatCents(e.reportedBalanceCents) }}</p>
+      <p>Difference: {{ formatCents(e.differenceCents) }}</p>
+
+      @if (e.status === 'Open') {
+        <mat-form-field appearance="outline">
+          <mat-label>Resolution note</mat-label>
+          <textarea matInput [ngModel]="note()" (ngModelChange)="note.set($event)"></textarea>
+        </mat-form-field>
+        <div>
+          <button mat-flat-button (click)="resolve()" [disabled]="submitting()">Resolve exception</button>
+        </div>
+      } @else {
+        <p>Resolved at: {{ e.resolvedAtUtc | date: 'medium' }}</p>
+        <p>Note: {{ e.resolutionNote }}</p>
+      }
+    </mat-card-content>
+  </mat-card>
 }
 @if (error()) {
-  <p>{{ error() }}</p>
+  <p class="error">{{ error() }}</p>
 }

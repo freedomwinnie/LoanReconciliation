@@ -1,18 +1,8 @@
-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 1rem;
+mat-chip.open {
+  background: var(--status-open-bg);
+  color: var(--status-open-fg);
 }
-
-th,
-td {
-    text-align: left;
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid #ddd;
-}
-
-button {
-    margin-right: 0.5rem;
-    padding: 0.35rem 0.9rem;
-    cursor: pointer;
+mat-chip.resolved {
+  background: var(--status-resolved-bg);
+  color: var(--status-resolved-fg);
 }
