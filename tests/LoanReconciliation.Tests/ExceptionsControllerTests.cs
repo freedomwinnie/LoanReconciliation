@@ -4,25 +4,52 @@ using LoanReconciliation.Api.Controllers;
 using LoanReconciliation.Api.Dtos;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
+using System.Net;
+using Microsoft.Extensions.Configuration;
 
 namespace LoanReconciliation.Tests;
 
 public class ExceptionsControllerTests
 {
+
     private static AppDbContext CreateContext()
     {
+        // Create a temp. DB with seed data
         var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
 
         var context = new AppDbContext(options);
         context.Database.EnsureCreated();
         return context;
     }
+    // Create config helper
+    private static IConfiguration CreateConfiguration() =>
+        new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?>
+            {
+                ["LendFlow:BaseUrl"] = "http://lendflow.test"
+            }
+        ).Build();
+
+    // CreateController helper
+    private static ExceptionsController CreateController(
+        AppDbContext context,
+        Func<HttpRequestMessage, HttpResponseMessage>? responder = null)
+    {
+        var handler = new FakeHttpMessageHandler(
+            responder ?? (_ => new HttpResponseMessage(HttpStatusCode.OK))
+        );
+        return new ExceptionsController(
+            context,
+            new FakeHttpClientFactory(handler),
+            CreateConfiguration()
+        );
+    }
 
     [Fact]
     public async Task GetAll_NoStatus_ReturnsAllExceptions()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.GetAll(null);
 
@@ -35,7 +62,7 @@ public class ExceptionsControllerTests
     public async Task GetAll_Open_ReturnsOnlyOpenExceptions()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.GetAll(ExceptionStatus.Open);
 
@@ -49,7 +76,7 @@ public class ExceptionsControllerTests
     public async Task GetAll_Resolved_ReturnsOnlyResolvedException()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.GetAll(ExceptionStatus.Resolved);
         var ok = Assert.IsType<OkObjectResult>(result.Result);
@@ -61,7 +88,7 @@ public class ExceptionsControllerTests
     public async Task GetById_ExistingId_ReturnsException()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.GetById(2);
         var ok = Assert.IsType<OkObjectResult>(result.Result);
@@ -72,7 +99,7 @@ public class ExceptionsControllerTests
     public async Task GetById_MissingId_ReturnsNotFound()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.GetById(999);
         Assert.IsType<NotFoundResult>(result.Result);
@@ -83,7 +110,7 @@ public class ExceptionsControllerTests
     public async Task Resolve_OpenException_ReturnsOkAndWritesAudit()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.Resolve(1, new ResolveExceptionRequest { Note = "Verified with servicing team." });
         var ok = Assert.IsType<OkObjectResult>(result.Result);
@@ -102,7 +129,7 @@ public class ExceptionsControllerTests
     public async Task Reopen_ResolvedException_ReturnsOkAndWritesAudit()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.Reopen(3, new ReopenExceptionRequest { Note = "Further investigation needed." });
         var ok = Assert.IsType<OkObjectResult>(result.Result);
@@ -111,7 +138,7 @@ public class ExceptionsControllerTests
         Assert.Equal(ExceptionStatus.Open, exception.Status);
         Assert.NotNull(exception.ReopenedAtUtc);
         Assert.Equal("Further investigation needed.", exception.ReopenedNote);
-        // two fileds need to be null
+        // two fileds need to be null after reopening
         Assert.Null(exception.ResolutionNote);
         Assert.Null(exception.ResolvedAtUtc);
 
@@ -124,7 +151,7 @@ public class ExceptionsControllerTests
     public async Task Resolve_AlreadyResolved_ReturnsConflictAndDoesNotWriteAudit()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.Resolve(3, new ResolveExceptionRequest { Note = "Verified with servicing team." });
         var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
@@ -139,7 +166,7 @@ public class ExceptionsControllerTests
     public async Task Reopen_Open_ReturnsConflictAndDoesNotWriteAudit()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.Reopen(1, new ReopenExceptionRequest { Note = "Further investigation needed." });
         var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
@@ -154,7 +181,7 @@ public class ExceptionsControllerTests
     public async Task Resolve_MissingException_ReturnsNotFound()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.Resolve(999, new ResolveExceptionRequest { Note = "Verified with servicing team." });
         Assert.IsType<NotFoundResult>(result.Result);
@@ -167,7 +194,7 @@ public class ExceptionsControllerTests
     public async Task Reopen_MissingException_ReturnsNotFound()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.Reopen(999, new ReopenExceptionRequest { Note = "Further investigation needed." });
         Assert.IsType<NotFoundResult>(result.Result);
@@ -180,7 +207,7 @@ public class ExceptionsControllerTests
     public async Task Resolve_BlankNote_ReturnsBadRequest()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.Resolve(2, new ResolveExceptionRequest { Note = " " });
         Assert.IsType<BadRequestObjectResult>(result.Result);
@@ -193,7 +220,7 @@ public class ExceptionsControllerTests
     public async Task Reopen_BlankNote_ReturnsBadRequest()
     {
         using var context = CreateContext();
-        var controller = new ExceptionsController(context);
+        var controller = CreateController(context);
 
         var result = await controller.Reopen(2, new ReopenExceptionRequest { Note = " " });
         Assert.IsType<BadRequestObjectResult>(result.Result);
@@ -201,4 +228,86 @@ public class ExceptionsControllerTests
         var number = await context.AuditRecords.CountAsync();
         Assert.Equal(1, number);
     }
+    [Fact]
+    public async Task Check_NonZeroDiff_Returns201AndCreateOneException()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context, _ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+            "{\"id\":1,\"balance\":\"12000.00\"}",
+            System.Text.Encoding.UTF8,
+            "application/json")
+        });
+
+        var result = await controller.CheckLoan(new CheckLoanRequest { LoanId = 1, ReportedBalanceCents = 1200100 });
+        var ok = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(201, ok.StatusCode);
+
+        var response = Assert.IsType<CheckLoanResponse>(ok.Value);
+        Assert.True(response.Created);
+
+        var created = await context.Exceptions.SingleAsync(e => e.LoanId == 1);
+        Assert.Equal(1200000, created.CalculatedBalanceCents);
+    }
+
+    [Fact]
+    public async Task Check_ZeroDiff_Returns200AndNotCreateException()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context, _ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+            "{\"id\":1,\"balance\":\"12000.00\"}",
+            System.Text.Encoding.UTF8,
+            "application/json")
+        });
+
+        var result = await controller.CheckLoan(new CheckLoanRequest { LoanId = 1, ReportedBalanceCents = 1200000 });
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var response = Assert.IsType<CheckLoanResponse>(ok.Value);
+        Assert.False(response.Created);
+
+        var created = await context.Exceptions.FirstOrDefaultAsync(e => e.LoanId == 1);
+        Assert.Null(created);
+    }
+
+    [Fact]
+    public async Task Check_Returns404AndNotCreateException()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context, _ => new HttpResponseMessage(HttpStatusCode.NotFound)
+        {
+            Content = new StringContent(
+            "{\"id\":1,\"balance\":\"12000.00\"}",
+            System.Text.Encoding.UTF8,
+            "application/json")
+        });
+
+        var result = await controller.CheckLoan(new CheckLoanRequest { LoanId = 1, ReportedBalanceCents = 1200000 });
+        var notFound = Assert.IsType<NotFoundObjectResult>(result.Result);
+
+        var created = await context.Exceptions.FirstOrDefaultAsync(e => e.LoanId == 1);
+        Assert.Null(created);
+    }
+
+    [Fact]
+    public async Task Check_Returns500AndNotCreateException()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context, _ => new HttpResponseMessage(HttpStatusCode.InternalServerError)
+        {
+            Content = new StringContent(
+            "{\"id\":1,\"balance\":\"12000.00\"}",
+            System.Text.Encoding.UTF8,
+            "application/json")
+        });
+
+        var result = await controller.CheckLoan(new CheckLoanRequest { LoanId = 1, ReportedBalanceCents = 1200000 });
+        var objectResult = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(502, objectResult.StatusCode);
+        var created = await context.Exceptions.FirstOrDefaultAsync(e => e.LoanId == 1);
+        Assert.Null(created);
+    }
+
 }
