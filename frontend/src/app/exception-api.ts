@@ -4,18 +4,24 @@ import { Observable, ObservableLike } from 'rxjs';
 import { ReconciliationException } from './reconciliation-exception';
 import { environment } from '../environments/environment';
 import { CheckLoanResponse } from './checkLoanResponse';
+import { PagedResponse } from './pagedResponse';
+
 @Injectable({ providedIn: 'root' })
 export class ExceptionApi {
   private http = inject(HttpClient);
   private baseUrl = `${environment.apiBaseUrl}/exceptions`;
 
-  getAll(status?: 'Open' | 'Resolved'): Observable<ReconciliationException[]> {
+  getAll(page: number, pageSize: number, status?: 'Open' | 'Resolved'): Observable<PagedResponse<ReconciliationException>> {
     let params = new HttpParams();
 
     if (status) {
       params = params.set('status', status);
     }
-    return this.http.get<ReconciliationException[]>(this.baseUrl, { params });
+
+    params = params.set('page', page);
+    params = params.set('pageSize', pageSize);
+
+    return this.http.get<PagedResponse<ReconciliationException>>(this.baseUrl, { params });
   }
 
   getById(id: number): Observable<ReconciliationException> {

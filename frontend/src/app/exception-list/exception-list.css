@@ -8,5 +8,9 @@ mat-chip.resolved {
 }
 .check-form { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .check-form mat-form-field { width: 220px; }
-
+.check-form button { width: 110px; }
 .check-form { margin-bottom: 12px; }
+
+mat-card, mat-card-header,mat-button-toggle-group { margin-bottom: 16px; }
+
+span.current-balance { background: #848c8c; padding: 8px 14px; border-radius: 20px; }

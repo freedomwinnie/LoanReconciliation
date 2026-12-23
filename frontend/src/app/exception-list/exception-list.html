@@ -7,7 +7,7 @@
     <div class="check-form">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Loan ID</mat-label>
-        <input matInput type="number" [ngModel]="loanId()" (ngModelChange)="loanId.set($event)" />
+        <input matInput placeholder="Query current balance" type="number" [ngModel]="loanId()" (ngModelChange)="loanId.set($event)" />
       </mat-form-field>
       <button mat-flat-button (click)="queryBalance()" [disabled]="checking()">Query</button>
 
@@ -20,7 +20,14 @@
     <div class="check-form">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Reported Balance</mat-label>
-        <input matInput type="number" [ngModel]="reportedBalance()" (ngModelChange)="reportedBalance.set($event)" step="0.01" />
+        <input
+          matInput
+          type="number"
+          placeholder="Check differences"
+          [ngModel]="reportedBalance()"
+          (ngModelChange)="reportedBalance.set($event)"
+          step="0.01"
+        />
       </mat-form-field>
       <button mat-flat-button (click)="check()" [disabled]="checking()">Submit</button>
     </div>
@@ -92,6 +99,13 @@
         <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
         <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
       </table>
+      <mat-paginator
+        [length]="totalCount()"
+        [pageSize]="pageSize()"
+        [pageIndex]="page() - 1"
+        [pageSizeOptions]="[5, 10, 25]"
+        (page)="onPage($event)"
+      ></mat-paginator>
     }
   </mat-card-content>
 </mat-card>

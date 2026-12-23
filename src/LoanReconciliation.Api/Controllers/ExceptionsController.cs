@@ -52,18 +52,41 @@ public class ExceptionsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ReconciliationException>>> GetAll(
-        [FromQuery] ExceptionStatus? status) //optional status
+    public async Task<ActionResult<PagedResponse<ReconciliationException>>> GetAll(
+        [FromQuery] ExceptionStatus? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10) //optional status, add pagination data
     {
-        // no change tracking as there will no updates
+        // Verify page and pageSize first
+        if (page < 1)
+        {
+            return BadRequest("Page is less than 1.");
+        }
+
+        if (pageSize > 100 || pageSize < 1)
+        {
+            return BadRequest("Page size is wrong.");
+        }
+        // no change tracking as there will be no updates
         var query = _db.Exceptions.AsNoTracking();
 
         if (status is not null)
         {
             query = query.Where(e => e.Status == status);
         }
-        // return all Exceptions without status
-        return Ok(await query.OrderBy(e => e.Id).ToListAsync());
+        var totalCount = await query.CountAsync();
+        var items = await query.OrderBy(e => e.Id).
+                                Skip((page - 1) * pageSize).
+                                Take(pageSize).
+                                ToListAsync();
+        // return all paged Exceptions if status is null
+        return Ok(new PagedResponse<ReconciliationException>
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalCount = totalCount
+        });
 
     }
 

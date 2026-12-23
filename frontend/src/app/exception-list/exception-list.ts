@@ -6,7 +6,15 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatTableModule } from '@angular/material/table';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
-import { selectError, selectExceptions, selectFilter, selectLoading } from '../store/exception-list-selector';
+import {
+  selectError,
+  selectExceptions,
+  selectFilter,
+  selectLoading,
+  selectPage,
+  selectPageSize,
+  selectTotalCount,
+} from '../store/exception-list-selector';
 import { ExceptionApi } from '../exception-api';
 import { LoanApi } from '../loan-api';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -15,6 +23,7 @@ import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
 @Component({
   imports: [
@@ -28,6 +37,7 @@ import { MatButtonModule } from '@angular/material/button';
     MatLabel,
     MatInput,
     MatButtonModule,
+    MatPaginatorModule,
   ],
 
   selector: 'app-exception-list',
@@ -43,6 +53,9 @@ export class ExceptionList {
   loading = this.store.selectSignal(selectLoading);
   error = this.store.selectSignal(selectError);
   filter = this.store.selectSignal(selectFilter);
+  totalCount = this.store.selectSignal(selectTotalCount);
+  page = this.store.selectSignal(selectPage);
+  pageSize = this.store.selectSignal(selectPageSize);
 
   // signal for local vars
   loanId = signal<number | null>(null);
@@ -54,11 +67,22 @@ export class ExceptionList {
   displayedColumns = ['id', 'loanId', 'calculated', 'reported', 'difference', 'status'];
 
   constructor() {
-    this.store.dispatch(ExceptionListActions.loadExceptions({}));
+    this.store.dispatch(
+      ExceptionListActions.loadExceptions({
+        page: 1,
+        pageSize: this.pageSize(),
+      }),
+    );
   }
 
   setFilter(status?: 'Open' | 'Resolved') {
-    this.store.dispatch(ExceptionListActions.loadExceptions({ status }));
+    this.store.dispatch(
+      ExceptionListActions.loadExceptions({
+        page: 1,
+        pageSize: this.pageSize(),
+        status,
+      }),
+    );
   }
 
   formatCents(cents: number): string {
@@ -85,7 +109,15 @@ export class ExceptionList {
       next: (data) => {
         if (data.created) {
           this.checkMessage.set('Exception created.');
-          this.store.dispatch(loadExceptions({ status: this.filter() }));
+          this.store.dispatch(
+            loadExceptions({
+              status: this.filter(),
+              page: 1,
+              pageSize: this.pageSize(),
+            }),
+          );
+          this.loanId.set(null);
+          this.reportedBalance.set(null);
         } else {
           this.checkMessage.set('Balances match. No exception created.');
         }
@@ -112,6 +144,7 @@ export class ExceptionList {
         this.loanId.set(data.loanId);
         this.currentBalance.set(data.balanceCents);
         this.checking.set(false);
+        this.checkMessage.set(null);
       },
       error: (e: HttpErrorResponse) => {
         this.currentBalance.set(null);
@@ -121,5 +154,15 @@ export class ExceptionList {
         this.checking.set(false);
       },
     });
+  }
+
+  onPage(event: PageEvent) {
+    this.store.dispatch(
+      ExceptionListActions.loadExceptions({
+        page: event.pageIndex + 1,
+        pageSize: event.pageSize,
+        status: this.filter(),
+      }),
+    );
   }
 }
