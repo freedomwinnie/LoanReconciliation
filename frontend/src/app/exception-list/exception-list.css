@@ -6,3 +6,7 @@ mat-chip.resolved {
   background: var(--status-resolved-bg);
   color: var(--status-resolved-fg);
 }
+.check-form { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.check-form mat-form-field { width: 220px; }
+
+.check-form { margin-bottom: 12px; }

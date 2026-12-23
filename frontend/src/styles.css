@@ -16,3 +16,4 @@ main {
   --status-resolved-bg: #e8f5e9;
   --status-resolved-fg: #2e7d32;
 }
+:root { @include mat.all-component-densities(-2); }

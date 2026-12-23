@@ -1,4 +1,7 @@
 mat-form-field {width: 100%;}
+
+.check-form mat-form-field { width: 180px; }
+
 mat-chip.open {
   background: var(--status-open-bg);
   color: var(--status-open-fg);
@@ -7,3 +10,4 @@ mat-chip.resolved {
   background: var(--status-resolved-bg);
   color: var(--status-resolved-fg);
 }
+

@@ -5,21 +5,21 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ExceptionApi } from '../exception-api';
 import { ReconciliationException } from '../reconciliation-exception';
 import { DatePipe } from '@angular/common';
-import {MatButtonModule} from '@angular/material/button'
-import {MatCardModule} from '@angular/material/card'
-import {MatChipsModule} from '@angular/material/chips'
-import {MatFormFieldModule} from '@angular/material/form-field'
-import {MatInputModule} from '@angular/material/input'
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 
 @Component({
-  imports: [FormsModule, RouterLink, DatePipe,MatButtonModule,MatCardModule,MatChipsModule,MatFormFieldModule,MatInputModule],
+  imports: [FormsModule, RouterLink, DatePipe, MatButtonModule, MatCardModule, MatChipsModule, MatFormFieldModule, MatInputModule],
   selector: 'app-exception-details',
   styleUrl: './exception-details.css',
   templateUrl: './exception-details.html',
 })
 export class ExceptionDetails {
   private api = inject(ExceptionApi);
-  private route = inject(ActivatedRoute)
+  private route = inject(ActivatedRoute);
 
   exception = signal<ReconciliationException | null>(null);
   loading = signal(false);
@@ -34,18 +34,17 @@ export class ExceptionDetails {
   }
 
   formatCents(cents: number): string {
-    return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' })
-      .format(cents / 100);
+    return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100);
   }
 
-  reopen(){
+  reopen() {
     const current = this.exception();
-    if(!current) return;
+    if (!current) return;
 
     const reopenNote = this.reopenNote().trim();
 
-    if(!reopenNote){
-      this.error.set("Reopen Note is required");
+    if (!reopenNote) {
+      this.error.set('Reopen note is required');
       return;
     }
 
@@ -53,21 +52,20 @@ export class ExceptionDetails {
     this.error.set(null);
 
     this.api.reopen(current.id, reopenNote).subscribe({
-      next: data => {
+      next: (data) => {
         this.exception.set(data);
         this.submitting.set(false);
         this.reopenNote.set('');
       },
-      error: (e :HttpErrorResponse) =>{
-        if(e.status === 409){
-          this.error.set("This exception is already open.");
-        }else{
-          this.error.set("Failed to reopen the exception.");
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 409) {
+          this.error.set('This exception is already open.');
+        } else {
+          this.error.set('Failed to reopen the exception.');
         }
         this.submitting.set(false);
-      }
-    })
-
+      },
+    });
   }
 
   resolve() {
@@ -84,7 +82,7 @@ export class ExceptionDetails {
     this.error.set(null);
 
     this.api.resolve(current.id, resolutionNote).subscribe({
-      next: data => {
+      next: (data) => {
         this.exception.set(data);
         this.submitting.set(false);
         this.resolutionNote.set('');
@@ -92,33 +90,29 @@ export class ExceptionDetails {
       error: (e: HttpErrorResponse) => {
         if (e.status === 409) {
           this.error.set('The exception has already been resolved.');
-        }
-        else {
+        } else {
           this.error.set('Failed to resolve the exception');
         }
         this.submitting.set(false);
-      }
-
-    })
+      },
+    });
   }
-
 
   private load(id: number) {
     this.loading.set(true);
     this.api.getById(id).subscribe({
-      next: data => {
+      next: (data) => {
         this.exception.set(data);
         this.loading.set(false);
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 404) {
-          this.error.set('Exception not found.')
+          this.error.set('Exception not found.');
         } else {
           this.error.set('Failed to load exception.');
         }
         this.loading.set(false);
-      }
-    })
+      },
+    });
   }
-
 }

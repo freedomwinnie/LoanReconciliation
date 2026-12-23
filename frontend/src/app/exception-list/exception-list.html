@@ -1,4 +1,36 @@
 <mat-card>
+  <mat-card-header>
+    <mat-card-title>Check Loan</mat-card-title>
+  </mat-card-header>
+
+  <mat-card-content>
+    <div class="check-form">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Loan ID</mat-label>
+        <input matInput type="number" [ngModel]="loanId()" (ngModelChange)="loanId.set($event)" />
+      </mat-form-field>
+      <button mat-flat-button (click)="queryBalance()" [disabled]="checking()">Query</button>
+
+      @if (currentBalance() !== null) {
+        <span class="current-balance"
+          >Current Balance: <strong>{{ formatCents(currentBalance()!) }}</strong></span
+        >
+      }
+    </div>
+    <div class="check-form">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Reported Balance</mat-label>
+        <input matInput type="number" [ngModel]="reportedBalance()" (ngModelChange)="reportedBalance.set($event)" step="0.01" />
+      </mat-form-field>
+      <button mat-flat-button (click)="check()" [disabled]="checking()">Submit</button>
+    </div>
+    @if (checkMessage()) {
+      <p>{{ checkMessage() }}</p>
+    }
+  </mat-card-content>
+</mat-card>
+
+<mat-card>
   <mat-card-content>
     <div>
       <mat-button-toggle-group [value]="filter()" (change)="setFilter($event.value)">
@@ -53,11 +85,7 @@
         <ng-container matColumnDef="status">
           <th mat-header-cell *matHeaderCellDef>Status</th>
           <td mat-cell *matCellDef="let e">
-            <mat-chip
-              [class.open]="e.status === 'Open'"
-              [class.resolved]="e.status === 'Resolved'"
-              >{{ e.status }}</mat-chip
-            >
+            <mat-chip [class.open]="e.status === 'Open'" [class.resolved]="e.status === 'Resolved'">{{ e.status }}</mat-chip>
           </td>
         </ng-container>
 
