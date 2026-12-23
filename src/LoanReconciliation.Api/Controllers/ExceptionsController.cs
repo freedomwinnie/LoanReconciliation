@@ -3,11 +3,7 @@ using LoanReconciliation.Core;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using LoanReconciliation.Api.Dtos;
-using System.Buffers.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Net;
-using Microsoft.Extensions.Configuration;
+using LoanReconciliation.Api.Services;
 
 namespace LoanReconciliation.Api.Controllers;
 
@@ -17,14 +13,12 @@ namespace LoanReconciliation.Api.Controllers;
 public class ExceptionsController : ControllerBase
 {
     private readonly AppDbContext _db;
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly IConfiguration _configuration;
+    private readonly LendFlowClient _lendFlowClient;
 
-    public ExceptionsController(AppDbContext db, IHttpClientFactory httpClientFactory, IConfiguration configuration)
+    public ExceptionsController(AppDbContext db, LendFlowClient lendFlowClient)
     {
         _db = db;
-        _httpClientFactory = httpClientFactory;
-        _configuration = configuration;
+        _lendFlowClient = lendFlowClient;
     }
 
     private void AddAudit(int exceptionId, AuditAction action, string note, DateTime time)
@@ -165,69 +159,24 @@ public class ExceptionsController : ControllerBase
     // Connect API from Lendflow, check if there's difference, pass loan_id and reportedBalancedCents
     // get the loan's data from GET /loans/{loanId}
     // If there's difference between the reported balance and the actual loan's balance, create a exception
-    // Error handling - 404 for no loan found, 500 for no connection
+    // Error handling - 404 for no loan found, 502 for no connection
     [HttpPost("check")]
     public async Task<ActionResult<CheckLoanResponse>> CheckLoan([FromBody] CheckLoanRequest request)
     {
-        var baseUrl = _configuration["LendFlow:BaseUrl"];
-        var client = _httpClientFactory.CreateClient();
-        client.Timeout = TimeSpan.FromSeconds(5);
+        var result = await _lendFlowClient.GetLoanBalanceCentsAsync(request.LoanId);
 
-        int loanId = request.LoanId;
-        HttpResponseMessage response;
-        try
+        // only continue when status is Found. Otherwise return the error code
+        if (result.Status == LoanBalanceStatus.NotFound)
         {
-            response = await client.GetAsync($"{baseUrl}/loans/{loanId}");
+            return NotFound(result.ErrorMessage);
         }
-        catch (HttpRequestException)
+        else if (result.Status == LoanBalanceStatus.UpstreamError)
         {
-            return StatusCode(502, "LendFlow is unreachable.");
-        }
-        catch (TaskCanceledException)
-        {
-            return StatusCode(502, "LendFlow request timed out.");
+            return StatusCode(502, result.ErrorMessage);
         }
 
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            return NotFound("Loan not found.");
-        }
 
-        if (!response.IsSuccessStatusCode)
-        {
-            return StatusCode(502, "Lendflow request failed.");
-        }
-
-        var options = new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            NumberHandling = JsonNumberHandling.AllowReadingFromString
-        };
-        LendFlowLoan? loan;
-        try { loan = await response.Content.ReadFromJsonAsync<LendFlowLoan>(options); }
-        catch (JsonException)
-        {
-            return StatusCode(502, "LendFlow returned invalid data.");
-        }
-
-        if (loan is null)
-        {
-            return StatusCode(502, "Lendflow returned an empty response.");
-        }
-
-        var centsDecimal = loan.Balance * 100;
-
-        // Check if there're more decimal places on loan.Balance
-        if (centsDecimal != decimal.Truncate(centsDecimal))
-        {
-            return StatusCode(502, "Lendflow balance has sub-cent precision.");
-        }
-        var calculatedBalanceCents = (long)(loan.Balance * 100);
-
-        if (calculatedBalanceCents < 0)
-        {
-            return StatusCode(502, "Lendflow balance is negative");
-        }
+        long calculatedBalanceCents = (long)result.BalanceCents!;
 
         long reportedBalanceCents = request.ReportedBalanceCents;
 
@@ -239,7 +188,7 @@ public class ExceptionsController : ControllerBase
 
         //Add an exception if there's diff
         var now = DateTime.UtcNow;
-        var reconExp = AddException(loanId, calculatedBalanceCents, reportedBalanceCents,
+        var reconExp = AddException(request.LoanId, calculatedBalanceCents, reportedBalanceCents,
                     ExceptionStatus.Open, now);
 
         await _db.SaveChangesAsync();

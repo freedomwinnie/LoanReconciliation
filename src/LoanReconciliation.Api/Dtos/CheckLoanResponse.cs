@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using LoanReconciliation.Core;
 
 public class CheckLoanResponse

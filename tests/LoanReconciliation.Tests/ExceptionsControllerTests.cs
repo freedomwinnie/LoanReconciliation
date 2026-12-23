@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 using Microsoft.Extensions.Configuration;
+using LoanReconciliation.Api.Services;
 
 namespace LoanReconciliation.Tests;
 
@@ -38,10 +39,13 @@ public class ExceptionsControllerTests
         var handler = new FakeHttpMessageHandler(
             responder ?? (_ => new HttpResponseMessage(HttpStatusCode.OK))
         );
-        return new ExceptionsController(
-            context,
+        var lendFlowClient = new LendFlowClient(
             new FakeHttpClientFactory(handler),
             CreateConfiguration()
+        );
+        return new ExceptionsController(
+            context,
+            lendFlowClient
         );
     }
 

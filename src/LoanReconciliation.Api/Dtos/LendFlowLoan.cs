@@ -1,4 +1,4 @@
-namespace LoanReconciliation.Core;
+namespace LoanReconciliation.Api.Dtos;
 
 public class LendFlowLoan()
 {
