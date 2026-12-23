@@ -54,12 +54,13 @@ public class ExceptionsControllerTests
     {
         using var context = CreateContext();
         var controller = CreateController(context);
-
+        // Add page and pageSize
         var result = await controller.GetAll(null);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var exceptions = Assert.IsAssignableFrom<IReadOnlyList<ReconciliationException>>(ok.Value);
-        Assert.Equal(3, exceptions.Count);
+        var response = Assert.IsType<PagedResponse<ReconciliationException>>(ok.Value);
+        Assert.Equal(3, response.Items.Count);
+        Assert.Equal(3, response.TotalCount);
     }
 
     [Fact]
@@ -71,8 +72,9 @@ public class ExceptionsControllerTests
         var result = await controller.GetAll(ExceptionStatus.Open);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var exceptions = Assert.IsAssignableFrom<IReadOnlyList<ReconciliationException>>(ok.Value);
-        Assert.Equal(2, exceptions.Count);
+        var response = Assert.IsType<PagedResponse<ReconciliationException>>(ok.Value);
+        Assert.Equal(2, response.Items.Count);
+        Assert.Equal(2, response.TotalCount);
 
     }
 
@@ -84,8 +86,48 @@ public class ExceptionsControllerTests
 
         var result = await controller.GetAll(ExceptionStatus.Resolved);
         var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var exceptions = Assert.IsAssignableFrom<IReadOnlyList<ReconciliationException>>(ok.Value);
-        Assert.Single(exceptions);
+        var response = Assert.IsType<PagedResponse<ReconciliationException>>(ok.Value);
+        Assert.Single(response.Items);
+        Assert.Equal(1, response.TotalCount);
+    }
+
+    // new tests for Paginated GetAll
+    [Fact]
+    public async Task GetAll_PageSize2_ReturnsFirstPageAndTotalCount()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+
+        var result = await controller.GetAll(null, 1, 2);
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var response = Assert.IsType<PagedResponse<ReconciliationException>>(ok.Value);
+        Assert.Equal(new[] { 1, 2 }, response.Items.Select(e => e.Id));
+        Assert.Equal(3, response.TotalCount);
+
+    }
+
+    [Fact]
+    public async Task GetAll_Page2_ReturnsRemainingItems()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+
+        var result = await controller.GetAll(null, 2, 2);
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var response = Assert.IsType<PagedResponse<ReconciliationException>>(ok.Value);
+        Assert.Equal(new[] { 3 }, response.Items.Select(e => e.Id));
+        Assert.Equal(3, response.TotalCount);
+
+    }
+
+    [Fact]
+    public async Task GetAll_PageSizeTooLarge_ReturnsBadRequest()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+
+        var result = await controller.GetAll(null, 2, 1000);
+        Assert.IsType<BadRequestObjectResult>(result.Result);
     }
 
     [Fact]
