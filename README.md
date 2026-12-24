@@ -2,6 +2,8 @@
 
 A full-stack loan reconciliation exception-handling console. When a loan's reported balance does not match the system-calculated balance, an exception is recorded; users filter exceptions by status, open a detail view, and resolve each one with a mandatory note. A resolved exception can be reopened with a note if further investigation is needed. Every resolution and reopen writes an audit record in the same transaction as the status change.
 
+From the UI, users can also query a loan's current balance from LendFlow (a separate loan service) and submit a reported balance for comparison: a non-zero difference creates a new exception, while a zero difference creates nothing.
+
 All data is fictional seed data.
 
 ## Tech stack
@@ -9,7 +11,7 @@ All data is fictional seed data.
 - **Backend:** C# / ASP.NET Core Web API (.NET 10 LTS), EF Core 10, SQL Server 2022, Scalar API docs in development
 - **Frontend:** Angular 22 (standalone components, signals), Angular Material, NgRx for list-page state, nginx in the container build
 - **Infrastructure:** Docker Compose (SQL Server + API + web), multi-stage Dockerfiles
-- **Tests:** xUnit (20 backend tests), Vitest (6 frontend tests)
+- **Tests:** xUnit (29 backend tests), Vitest (6 frontend tests)
 
 ## Quick start (Docker)
 
@@ -24,6 +26,8 @@ docker compose up --build
 Then open http://localhost:4200. The API is at http://localhost:5140/api/exceptions.
 
 On first start the API waits for the SQL Server healthcheck, applies EF Core migrations, and seeds three demo exceptions: Id 1 and 2 are Open (ready to resolve from the UI), Id 3 is already Resolved with an audit record.
+
+The loan check feature needs LendFlow running on the host at port 8000; the container API reaches it via `host.docker.internal`. If LendFlow is not running, check requests return 502 and the rest of the app works as usual.
 
 ```powershell
 docker compose down       # stop containers, keep the data volume
@@ -57,20 +61,22 @@ On Windows PowerShell, `npm.cmd` / `ng.cmd` avoid the script execution-policy bl
 
 | Method | Path | Description | Responses |
 |---|---|---|---|
-| GET | `/api/exceptions` | List exceptions; optional `?status=Open` or `?status=Resolved` filter | 200; 400 for an invalid status value |
+| GET | `/api/exceptions` | Paged list of exceptions; optional `?status=Open` or `?status=Resolved` filter, `?page=1&pageSize=10` pagination. Returns `{ items, totalCount, page, pageSize }` | 200; 400 for an invalid status value or `pageSize` outside 1-100 |
 | GET | `/api/exceptions/{id}` | Single exception, including computed `differenceCents` | 200 / 404 |
 | POST | `/api/exceptions/{id}/resolve` | Resolve with JSON body `{ "note": "..." }` | 200 / 400 blank or over-long note / 404 / 409 already resolved |
 | POST | `/api/exceptions/{id}/reopen` | Reopen a resolved exception with JSON body `{ "note": "..." }`; clears the resolution fields, history stays in the audit table | 200 / 400 blank or over-long note / 404 / 409 already open |
+| POST | `/api/exceptions/check` | Compare a reported balance against LendFlow's calculated balance; JSON body `{ "loanId": 1, "reportedBalanceCents": 1190000 }`. Creates an exception only on a non-zero difference | 201 exception created / 200 balances match, nothing created / 404 loan not found in LendFlow / 502 upstream failure, no exception created |
+| GET | `/api/loans/{id}` | Current LendFlow balance for a loan, converted to integer cents | 200 / 404 loan not found / 502 upstream failure |
 
 ## Tests
 
 ```powershell
-dotnet test          # backend: 16 unit + 4 integration tests
+dotnet test          # backend: 25 unit + 4 integration tests
 cd frontend
 ng.cmd test          # frontend: 6 Vitest tests
 ```
 
-Backend unit tests call the controller directly against an EF Core InMemory database and cover the difference calculation, queries, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
+Backend unit tests call the controllers directly against an EF Core InMemory database and cover the difference calculation, queries, server-side pagination, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). The LendFlow check and loan-balance endpoints are tested with a fake `HttpMessageHandler` that returns canned upstream responses, covering exception creation, zero difference, loan-not-found, and upstream-error paths without a live LendFlow. Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
 
 ## Design decisions
 
@@ -78,7 +84,9 @@ Backend unit tests call the controller directly against an EF Core InMemory data
 - **Derived values are not stored.** `DifferenceCents` is a computed property, excluded from the database mapping. One source of truth, no redundant column to drift out of sync.
 - **Current state vs. history.** `Exceptions` holds current state; `AuditRecords` is an append-only history table. The foreign key uses `DeleteBehavior.Restrict`, so an exception with audit history cannot be deleted. Reopening clears the resolution fields on the exception because the audit record already holds that note and time as history.
 - **Atomic status changes.** The status update and audit insert commit in a single `SaveChanges` transaction. A repeat resolve or reopen returns 409 Conflict (the request is valid but conflicts with current state), distinct from 400 for a malformed request.
-- **DTO at the boundary.** The resolve and reopen endpoints accept dedicated request DTOs with validation attributes, preventing over-posting and keeping the API contract separate from the entity.
+- **DTO at the boundary.** The resolve, reopen, and check endpoints accept dedicated request DTOs with validation attributes, preventing over-posting and keeping the API contract separate from the entity.
+- **Upstream integration and failure handling.** Loan balances come from LendFlow through a dedicated `LendFlowClient` service; its base URL is configuration (`appsettings.json` locally, a Compose environment variable in containers), not code. Failures are handled in three layers — transport errors and timeouts, upstream status codes, and invalid payloads — and all map to 502 without creating an exception: an upstream outage must never fabricate reconciliation data. LendFlow's decimal balance is converted to integer cents exactly, never through `double`; sub-cent precision is rejected as an upstream data error rather than silently truncated. Repeat checks are append-only: each check with a difference records a new exception, keeping every reconciliation event traceable.
+- **Server-side pagination.** The list endpoint pages in the database with `Skip`/`Take` and returns `totalCount` alongside the page, so the client only downloads one page. `pageSize` is capped at 100 to prevent pulling the whole table through the API.
 - **UTC everywhere.** Timestamps are stored as UTC and serialized with the `Z` suffix; the frontend converts to local time for display.
 - **State management by scale.** The list page uses classic NgRx (actions / reducer / effects / selectors) for shared, traceable state; the detail page keeps local state in signals.
 - **Secrets out of source.** Local connection strings live in dotnet user-secrets; the container password is injected from `.env` via environment variables.
@@ -88,13 +96,13 @@ Backend unit tests call the controller directly against an EF Core InMemory data
 ```text
 src/
   LoanReconciliation.Core/     Domain entities, enums, difference rule (no framework dependencies)
-  LoanReconciliation.Api/      Controllers, DTOs, EF Core DbContext, migrations
+  LoanReconciliation.Api/      Controllers, DTOs, services (LendFlowClient), EF Core DbContext, migrations
   LoanReconciliation.Console/  Early prototype of the core rule
   Dockerfile                   Multi-stage backend build (context is src/, covering Core + Api)
 tests/
   LoanReconciliation.Tests/    xUnit unit and integration tests
 frontend/
-  src/app/                     Angular app: list page (NgRx), detail/resolve/reopen page (signals)
+  src/app/                     Angular app: list page with loan check form (NgRx), detail/resolve/reopen page (signals)
   Dockerfile                   Node build stage, nginx runtime stage
   nginx.conf                   SPA fallback so deep links survive a refresh
 compose.yaml                   sqlserver + api + web orchestration
@@ -105,4 +113,4 @@ compose.yaml                   sqlserver + api + web orchestration
 - Concurrent resolves are not yet guarded by optimistic concurrency; sequential duplicate resolves return 409, but two simultaneous requests could both pass the Open check. Planned fix: a rowversion token or conditional update.
 - No authentication yet, so audit records do not capture who resolved or reopened an exception, and there is no audit-history view.
 - Responses return the entity directly; a response DTO would decouple the contract further.
-- List pagination, sorting, and search are not implemented; the seed data set is intentionally small.
+- Sorting and search are not implemented; the seed data set is intentionally small.
