@@ -41,11 +41,8 @@ describe('ExceptionApi', () => {
           reopenedNote: null,
         },
       ],
-
       totalCount: 1,
-
       page: 1,
-
       pageSize: 5,
     });
   });
@@ -84,5 +81,26 @@ describe('ExceptionApi', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ note: 'Testing' });
     req.flush({ id: 2, status: 'Resolved', resolutionNote: 'Testing' });
+  });
+
+  it('Check test', () => {
+    const reportedBalCents = 12000;
+    api.check(1, reportedBalCents).subscribe((data) => {
+      expect(data.created).toBe(true);
+    });
+    const req = httpMock.expectOne('http://localhost:5140/api/exceptions/check');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ loanId: 1, reportedBalanceCents: 12000 });
+    req.flush({ created: true });
+  });
+
+  it('Check Audit Test', () => {
+    api.checkAuditByExceptionId(3).subscribe((data) => {
+      expect(data.length).toBe(1);
+      expect(data[0].action).toBe('Resolved');
+    });
+    const req = httpMock.expectOne('http://localhost:5140/api/exceptions/3/audit');
+    expect(req.request.method).toBe('GET');
+    req.flush([{ id: 1, action: 'Resolved', exceptionId: 1 }]);
   });
 });

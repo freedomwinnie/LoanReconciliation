@@ -356,4 +356,35 @@ public class ExceptionsControllerTests
         Assert.Null(created);
     }
 
+    // tests for Audit Check
+    [Fact]
+    public async Task CheckAudit_ReturnsOneAuditRecord()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.CheckAuditByExceptionId(3);
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsType<List<AuditRecord>>(ok.Value);
+        Assert.Single(items);
+    }
+
+    [Fact]
+    public async Task CheckAudit_ReturnsNotFound()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.CheckAuditByExceptionId(999);
+        var notFound = Assert.IsType<NotFoundObjectResult>(result.Result);
+    }
+    [Fact]
+    public async Task CheckAudit_ReturnsEmpty()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.CheckAuditByExceptionId(1);
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var items = Assert.IsType<List<AuditRecord>>(ok.Value);
+        Assert.Empty(items);
+    }
+
 }

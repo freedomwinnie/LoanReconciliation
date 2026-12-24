@@ -5,6 +5,7 @@ import { ReconciliationException } from './reconciliation-exception';
 import { environment } from '../environments/environment';
 import { CheckLoanResponse } from './checkLoanResponse';
 import { PagedResponse } from './pagedResponse';
+import { AuditRecord } from './auditRecord';
 
 @Injectable({ providedIn: 'root' })
 export class ExceptionApi {
@@ -38,5 +39,9 @@ export class ExceptionApi {
 
   check(loanId: number, reportedBalanceCents: number): Observable<CheckLoanResponse> {
     return this.http.post<CheckLoanResponse>(`${this.baseUrl}/check`, { loanId: loanId, reportedBalanceCents: reportedBalanceCents });
+  }
+
+  checkAuditByExceptionId(exceptionId: number): Observable<AuditRecord[]> {
+    return this.http.get<AuditRecord[]>(`${this.baseUrl}/${exceptionId}/audit`);
   }
 }

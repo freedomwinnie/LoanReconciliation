@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using LoanReconciliation.Api.Dtos;
 using LoanReconciliation.Api.Services;
+using System.Formats.Asn1;
 
 namespace LoanReconciliation.Api.Controllers;
 
@@ -177,6 +178,23 @@ public class ExceptionsController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(exception);
+    }
+
+    // New endpoint for Audit records checking
+    [HttpGet("{exceptionId}/audit")]
+    public async Task<ActionResult<IReadOnlyList<AuditRecord>>> CheckAuditByExceptionId(int exceptionId)
+    {
+        //Check if the exception exists first
+        var exception = await _db.Exceptions.FirstOrDefaultAsync(e => e.Id == exceptionId);
+        if (exception is null)
+        {
+            return NotFound("Exception not found.");
+        }
+        // Check Audit
+        var query = _db.AuditRecords.AsNoTracking();
+
+        return Ok(await query.Where(a => a.ExceptionId == exceptionId).OrderByDescending(a => a.CreatedAtUtc).ToListAsync());
+
     }
 
     // Connect API from Lendflow, check if there's difference, pass loan_id and reportedBalancedCents

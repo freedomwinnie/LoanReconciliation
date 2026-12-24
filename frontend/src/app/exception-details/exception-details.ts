@@ -10,9 +10,28 @@ import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { AuditRecord } from '../auditRecord';
+import { MatTable, MatColumnDef, MatHeaderCell, MatHeaderCellDef, MatCell, MatCellDef } from '@angular/material/table';
+import { MatTableModule } from '@angular/material/table';
 
 @Component({
-  imports: [FormsModule, RouterLink, DatePipe, MatButtonModule, MatCardModule, MatChipsModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    FormsModule,
+    RouterLink,
+    DatePipe,
+    MatButtonModule,
+    MatCardModule,
+    MatChipsModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatTable,
+    MatColumnDef,
+    MatHeaderCell,
+    MatHeaderCellDef,
+    MatCell,
+    MatCellDef,
+    MatTableModule,
+  ],
   selector: 'app-exception-details',
   styleUrl: './exception-details.css',
   templateUrl: './exception-details.html',
@@ -27,6 +46,10 @@ export class ExceptionDetails {
   resolutionNote = signal('');
   reopenNote = signal('');
   submitting = signal(false);
+  auditRecords = signal<AuditRecord[]>([]);
+
+  // Audit record fields
+  auditDisplayedColumns = ['id', 'exceptionId', 'status', 'createdAtUtc', 'note'];
 
   constructor() {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -56,6 +79,7 @@ export class ExceptionDetails {
         this.exception.set(data);
         this.submitting.set(false);
         this.reopenNote.set('');
+        this.checkAuditByExceptionId();
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 409) {
@@ -86,6 +110,7 @@ export class ExceptionDetails {
         this.exception.set(data);
         this.submitting.set(false);
         this.resolutionNote.set('');
+        this.checkAuditByExceptionId();
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 409) {
@@ -98,12 +123,33 @@ export class ExceptionDetails {
     });
   }
 
+  checkAuditByExceptionId() {
+    const current = this.exception();
+    if (!current) return;
+
+    this.error.set(null);
+
+    this.api.checkAuditByExceptionId(current.id).subscribe({
+      next: (data) => {
+        this.auditRecords.set(data);
+      },
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 404) {
+          this.error.set('The audit is not found.');
+        } else {
+          this.error.set('Failed to get the audit');
+        }
+      },
+    });
+  }
+
   private load(id: number) {
     this.loading.set(true);
     this.api.getById(id).subscribe({
       next: (data) => {
         this.exception.set(data);
         this.loading.set(false);
+        this.checkAuditByExceptionId();
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 404) {

@@ -11,7 +11,7 @@ All data is fictional seed data.
 - **Backend:** C# / ASP.NET Core Web API (.NET 10 LTS), EF Core 10, SQL Server 2022, Scalar API docs in development
 - **Frontend:** Angular 22 (standalone components, signals), Angular Material, NgRx for list-page state, nginx in the container build
 - **Infrastructure:** Docker Compose (SQL Server + API + web), multi-stage Dockerfiles
-- **Tests:** xUnit (29 backend tests), Vitest (6 frontend tests)
+- **Tests:** xUnit (32 backend tests), Vitest (9 frontend tests)
 
 ## Quick start (Docker)
 
@@ -65,15 +65,16 @@ On Windows PowerShell, `npm.cmd` / `ng.cmd` avoid the script execution-policy bl
 | GET | `/api/exceptions/{id}` | Single exception, including computed `differenceCents` | 200 / 404 |
 | POST | `/api/exceptions/{id}/resolve` | Resolve with JSON body `{ "note": "..." }` | 200 / 400 blank or over-long note / 404 / 409 already resolved |
 | POST | `/api/exceptions/{id}/reopen` | Reopen a resolved exception with JSON body `{ "note": "..." }`; clears the resolution fields, history stays in the audit table | 200 / 400 blank or over-long note / 404 / 409 already open |
+| GET | `/api/exceptions/{exceptionId}/audit` | Audit history for an exception, oldest first; an exception with no audit records returns an empty array | 200 / 404 exception not found |
 | POST | `/api/exceptions/check` | Compare a reported balance against LendFlow's calculated balance; JSON body `{ "loanId": 1, "reportedBalanceCents": 1190000 }`. Creates an exception only on a non-zero difference | 201 exception created / 200 balances match, nothing created / 404 loan not found in LendFlow / 502 upstream failure, no exception created |
 | GET | `/api/loans/{id}` | Current LendFlow balance for a loan, converted to integer cents | 200 / 404 loan not found / 502 upstream failure |
 
 ## Tests
 
 ```powershell
-dotnet test          # backend: 25 unit + 4 integration tests
+dotnet test          # backend: 28 unit + 4 integration tests
 cd frontend
-ng.cmd test          # frontend: 6 Vitest tests
+ng.cmd test          # frontend: 9 Vitest tests
 ```
 
 Backend unit tests call the controllers directly against an EF Core InMemory database and cover the difference calculation, queries, server-side pagination, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). The LendFlow check and loan-balance endpoints are tested with a fake `HttpMessageHandler` that returns canned upstream responses, covering exception creation, zero difference, loan-not-found, and upstream-error paths without a live LendFlow. Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
@@ -111,6 +112,6 @@ compose.yaml                   sqlserver + api + web orchestration
 ## Known limitations and next steps
 
 - Concurrent resolves are not yet guarded by optimistic concurrency; sequential duplicate resolves return 409, but two simultaneous requests could both pass the Open check. Planned fix: a rowversion token or conditional update.
-- No authentication yet, so audit records do not capture who resolved or reopened an exception, and there is no audit-history view.
+- No authentication yet, so audit records do not capture who resolved or reopened an exception.
 - Responses return the entity directly; a response DTO would decouple the contract further.
 - Sorting and search are not implemented; the seed data set is intentionally small.
