@@ -10,6 +10,8 @@ public class AppDbContext : DbContext
 
     public DbSet<ReconciliationException> Exceptions => Set<ReconciliationException>();
     public DbSet<AuditRecord> AuditRecords => Set<AuditRecord>();
+    //new table - ExceptionNote
+    public DbSet<ExceptionNote> ExceptionNotes => Set<ExceptionNote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -17,6 +19,26 @@ public class AppDbContext : DbContext
             v => v,
             v => DateTime.SpecifyKind(v, DateTimeKind.Utc)
         );
+
+        modelBuilder.Entity<ExceptionNote>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            // One Exception can have many Notes
+            entity.HasOne<ReconciliationException>().
+            WithMany().
+            HasForeignKey(e => e.ExceptionId);
+
+            entity.Property(e => e.Note).HasConversion<string>().HasMaxLength(1000);
+            entity.Property(e => e.CreatedAtUtc).HasConversion(utcConverter);
+
+            entity.HasData(new ExceptionNote
+            {
+                Id = 1,
+                ExceptionId = 2,
+                Note = "This is a testing note.",
+                CreatedAtUtc = new DateTime(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc)
+            });
+        });
 
         modelBuilder.Entity<AuditRecord>(entity =>
         {

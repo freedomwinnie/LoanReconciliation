@@ -63,6 +63,41 @@ namespace LoanReconciliation.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LoanReconciliation.Core.ExceptionNote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ExceptionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExceptionId");
+
+                    b.ToTable("ExceptionNotes");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAtUtc = new DateTime(2026, 12, 24, 10, 0, 0, 0, DateTimeKind.Utc),
+                            ExceptionId = 2,
+                            Note = "This is a testing note."
+                        });
+                });
+
             modelBuilder.Entity("LoanReconciliation.Core.ReconciliationException", b =>
                 {
                     b.Property<int>("Id")
@@ -144,6 +179,15 @@ namespace LoanReconciliation.Api.Migrations
                         .WithMany()
                         .HasForeignKey("ExceptionId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LoanReconciliation.Core.ExceptionNote", b =>
+                {
+                    b.HasOne("LoanReconciliation.Core.ReconciliationException", null)
+                        .WithMany()
+                        .HasForeignKey("ExceptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

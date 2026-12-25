@@ -11,3 +11,5 @@ mat-chip.resolved {
   color: var(--status-resolved-fg);
 }
 
+.note-cell {white-space: pre-line;}
+

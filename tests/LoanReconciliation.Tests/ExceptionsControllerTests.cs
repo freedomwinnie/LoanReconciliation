@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Mvc;
 using System.Net;
 using Microsoft.Extensions.Configuration;
 using LoanReconciliation.Api.Services;
+using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace LoanReconciliation.Tests;
 
@@ -385,6 +387,94 @@ public class ExceptionsControllerTests
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var items = Assert.IsType<List<AuditRecord>>(ok.Value);
         Assert.Empty(items);
+    }
+
+    [Fact]
+    public async Task CheckNote_IncorrectExpId_ReturnsNoFound()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.GetNote(100);
+        var ok = Assert.IsType<NotFoundObjectResult>(result.Result);
+
+    }
+
+    [Fact]
+    public async Task CheckNote_ReturnsOneNote()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.GetNote(2);
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+
+        var items = Assert.IsType<List<ExceptionNote>>(ok.Value);
+        Assert.Single(items);
+    }
+
+    [Fact]
+    public async Task PostNote_ReturnsOneNote()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.PostNote(2, new PostNoteRequest { Note = "Test" });
+        var ok = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(201, ok.StatusCode);
+
+        var items = Assert.IsType<PostNoteResponse>(ok.Value);
+        Assert.True(items.Created);
+        Assert.IsType<ExceptionNote>(items.ExceptionNote);
+    }
+
+    [Fact]
+    public async Task PostNote_IncorrectExcId_ReturnsNotFound()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.PostNote(100, new PostNoteRequest { Note = "Test" });
+        var notFound = Assert.IsType<NotFoundObjectResult>(result.Result);
+    }
+
+    [Fact]
+    public async Task PostNote_NoNote_ReturnsBadRequest()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.PostNote(2, new PostNoteRequest { Note = "" });
+        var notFound = Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    [Fact]
+    public async Task DeleteNote_IncorrectNoteId_ReturnsNotFound()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        // Seed data is Exception Id = 2, Note Id =1
+        var result = await controller.DeleteNote(1, 2);
+        Assert.IsType<NotFoundObjectResult>(result);
+
+    }
+
+    [Fact]
+    public async Task DeleteNote_IncorrectExcId_ReturnsNotFound()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.DeleteNote(1, 1);
+        Assert.IsType<NotFoundObjectResult>(result);
+
+    }
+
+    [Fact]
+    public async Task DeleteNote_ReturnsNoContent()
+    {
+        using var context = CreateContext();
+        var controller = CreateController(context);
+        var result = await controller.DeleteNote(2, 1);
+        Assert.IsType<NoContentResult>(result);
+
+        // Confirm the data has been deleted
+        result = await controller.DeleteNote(2, 1);
+        Assert.IsType<NotFoundObjectResult>(result);
     }
 
 }

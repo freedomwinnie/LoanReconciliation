@@ -103,4 +103,39 @@ describe('ExceptionApi', () => {
     expect(req.request.method).toBe('GET');
     req.flush([{ id: 1, action: 'Resolved', exceptionId: 1 }]);
   });
+
+  it('Get Notes Test', () => {
+    api.getNotes(3).subscribe((data) => {
+      expect(data.length).toBe(1);
+      expect(data[0].exceptionId).toBe(2);
+    });
+
+    const req = httpMock.expectOne('http://localhost:5140/api/exceptions/3/notes');
+    expect(req.request.method).toBe('GET');
+    req.flush([{ id: 1, exceptionId: 2 }]);
+  });
+
+  it('Add Note Test', () => {
+    const note = 'Test';
+    api.postNotes(1, note).subscribe((data) => {
+      expect(data.created).toBe(true);
+    });
+
+    const req = httpMock.expectOne('http://localhost:5140/api/exceptions/1/notes');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ note: 'Test' });
+    req.flush({ created: true });
+  });
+
+  it('Delete Note Test', () => {
+    let deleted = false;
+    api.deleteNotes(1, 1).subscribe(() => {
+      deleted = true;
+    });
+
+    const req = httpMock.expectOne('http://localhost:5140/api/exceptions/1/notes/1');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+    expect(deleted).toBe(true);
+  });
 });

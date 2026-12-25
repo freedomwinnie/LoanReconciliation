@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using LoanReconciliation.Api.Dtos;
 using LoanReconciliation.Api.Services;
-using System.Formats.Asn1;
 
 namespace LoanReconciliation.Api.Controllers;
 
@@ -50,6 +49,18 @@ public class ExceptionsController : ControllerBase
         };
         _db.Exceptions.Add(exception);
         return exception;
+    }
+
+    private ExceptionNote AddNote(int exceptionId, string note, DateTime createdAtUtc)
+    {
+        var exceptionNote = new ExceptionNote
+        {
+            ExceptionId = exceptionId,
+            Note = note,
+            CreatedAtUtc = createdAtUtc
+        };
+        _db.ExceptionNotes.Add(exceptionNote);
+        return exceptionNote;
     }
 
     [HttpGet]
@@ -236,4 +247,67 @@ public class ExceptionsController : ControllerBase
 
         return StatusCode(201, new CheckLoanResponse { Created = true, ReconciliationException = reconExp });
     }
+
+    // Get Exeception Note
+    [HttpGet("{exceptionId}/notes")]
+    public async Task<ActionResult<IReadOnlyList<ExceptionNote>>> GetNote(int exceptionId)
+    {
+        var exception = await _db.Exceptions.FirstOrDefaultAsync(e => e.Id == exceptionId);
+        if (exception is null)
+        {
+            return NotFound("Exception not found.");
+        }
+
+        var query = _db.ExceptionNotes.AsNoTracking();
+        return Ok(await query.Where(e => e.ExceptionId == exceptionId).
+                OrderByDescending(e => e.CreatedAtUtc).
+                ToListAsync());
+    }
+
+    // Post Note
+    [HttpPost("{exceptionId}/notes")]
+    public async Task<ActionResult<PostNoteResponse>> PostNote(int exceptionId, [FromBody] PostNoteRequest request)
+    {
+        var note = request.Note.Trim();
+
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            return BadRequest("Note text is required.");
+        }
+
+        var exception = await _db.Exceptions.FirstOrDefaultAsync(e => e.Id == exceptionId);
+        if (exception is null)
+        {
+            return NotFound("Exception not found.");
+        }
+
+        var now = DateTime.UtcNow;
+
+        var exceptionNote = AddNote(exceptionId, note, now);
+
+        await _db.SaveChangesAsync();
+
+        return StatusCode(201, new PostNoteResponse { Created = true, ExceptionNote = exceptionNote });
+    }
+
+    // Delete note
+    [HttpDelete("{exceptionId}/notes/{noteId}")]
+    public async Task<ActionResult> DeleteNote(int exceptionId, int noteId)
+    {
+        var note = await _db.ExceptionNotes.FirstOrDefaultAsync(e => e.Id == noteId);
+
+        if (note is null)
+        {
+            return NotFound("Note not found.");
+        }
+        if (note.ExceptionId != exceptionId)
+        {
+            return NotFound("Exception does not contain this note.");
+        }
+
+        _db.ExceptionNotes.Remove(note);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
 }

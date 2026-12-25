@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ExceptionApi } from '../exception-api';
+import { ExceptionNote } from '../exceptionNote';
 import { ReconciliationException } from '../reconciliation-exception';
 import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
@@ -47,9 +48,13 @@ export class ExceptionDetails {
   reopenNote = signal('');
   submitting = signal(false);
   auditRecords = signal<AuditRecord[]>([]);
+  exceptionNotes = signal<ExceptionNote[] | null>(null);
+  noteMessage = signal<string | null>(null);
+  noteText = signal<string | null>(null);
 
   // Audit record fields
-  auditDisplayedColumns = ['id', 'exceptionId', 'status', 'createdAtUtc', 'note'];
+  auditDisplayedColumns = ['id', 'exceptionId', 'createdAtUtc', 'note', 'status'];
+  noteDisplayColumns = ['id', 'exceptionId', 'createdAtUtc', 'note', 'actions'];
 
   constructor() {
     const id = Number(this.route.snapshot.paramMap.get('id'));
@@ -58,6 +63,92 @@ export class ExceptionDetails {
 
   formatCents(cents: number): string {
     return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100);
+  }
+
+  getNotes() {
+    const current = this.exception();
+    if (!current) return;
+
+    const exceptionId = current.id;
+
+    this.error.set(null);
+    this.api.getNotes(exceptionId).subscribe({
+      next: (data) => {
+        this.exceptionNotes.set(data);
+      },
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 404) {
+          this.error.set('The note is not found.');
+        } else {
+          this.error.set('Failed to get the note');
+        }
+      },
+    });
+  }
+
+  postNotes() {
+    const current = this.exception();
+    if (!current) return;
+
+    const exceptionId = current.id;
+
+    const note = this.noteText()?.trim();
+
+    if (!note) {
+      this.error.set('Note is required');
+      return;
+    }
+    this.submitting.set(true);
+    this.error.set(null);
+    this.api.postNotes(exceptionId, note).subscribe({
+      next: (data) => {
+        if (data.created) {
+          this.noteMessage.set('Note created');
+          this.noteText.set('');
+          this.getNotes();
+        }
+        this.submitting.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 404) {
+          this.error.set('The Exception is not found.');
+        } else {
+          this.error.set('Failed to post the note');
+        }
+        this.submitting.set(false);
+      },
+    });
+  }
+
+  deleteNotes(noteId: number) {
+    if (!confirm('Delete this note?')) return;
+    const current = this.exception();
+    if (!current) return;
+
+    const exceptionId = current.id;
+
+    if (!noteId) {
+      return;
+    }
+
+    this.error.set(null);
+    this.submitting.set(true);
+
+    this.api.deleteNotes(exceptionId, noteId).subscribe({
+      next: () => {
+        this.noteMessage.set('Note is deleted');
+        this.getNotes();
+        this.submitting.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 404) {
+          this.error.set('The Exception is not found.');
+        } else {
+          this.error.set('Failed to delete the note');
+        }
+        this.submitting.set(false);
+      },
+    });
   }
 
   reopen() {
@@ -150,6 +241,7 @@ export class ExceptionDetails {
         this.exception.set(data);
         this.loading.set(false);
         this.checkAuditByExceptionId();
+        this.getNotes();
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 404) {

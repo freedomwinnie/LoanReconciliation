@@ -1,12 +1,13 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable, ObservableLike } from 'rxjs';
+import { Observable } from 'rxjs';
 import { ReconciliationException } from './reconciliation-exception';
 import { environment } from '../environments/environment';
 import { CheckLoanResponse } from './checkLoanResponse';
 import { PagedResponse } from './pagedResponse';
 import { AuditRecord } from './auditRecord';
-
+import { PostNoteResponse } from './postNoteResponse';
+import { ExceptionNote } from './exceptionNote';
 @Injectable({ providedIn: 'root' })
 export class ExceptionApi {
   private http = inject(HttpClient);
@@ -43,5 +44,17 @@ export class ExceptionApi {
 
   checkAuditByExceptionId(exceptionId: number): Observable<AuditRecord[]> {
     return this.http.get<AuditRecord[]>(`${this.baseUrl}/${exceptionId}/audit`);
+  }
+
+  getNotes(exceptionId: number): Observable<ExceptionNote[]> {
+    return this.http.get<ExceptionNote[]>(`${this.baseUrl}/${exceptionId}/notes`);
+  }
+
+  postNotes(exceptionId: number, note: string): Observable<PostNoteResponse> {
+    return this.http.post<PostNoteResponse>(`${this.baseUrl}/${exceptionId}/notes`, { note: note });
+  }
+
+  deleteNotes(exceptionId: number, noteId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${exceptionId}/notes/${noteId}`);
   }
 }

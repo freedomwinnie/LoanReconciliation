@@ -1,6 +1,6 @@
 # LoanReconciliation
 
-A full-stack loan reconciliation exception-handling console. When a loan's reported balance does not match the system-calculated balance, an exception is recorded; users filter exceptions by status, open a detail view, and resolve each one with a mandatory note. A resolved exception can be reopened with a note if further investigation is needed. Every resolution and reopen writes an audit record in the same transaction as the status change.
+A full-stack loan reconciliation exception-handling console. When a loan's reported balance does not match the system-calculated balance, an exception is recorded; users filter exceptions by status, open a detail view, and resolve each one with a mandatory note. A resolved exception can be reopened with a note if further investigation is needed. Every resolution and reopen writes an audit record in the same transaction as the status change. Users can also add working notes to an exception and delete them; notes are user content, while the audit history is append-only and is never deleted.
 
 From the UI, users can also query a loan's current balance from LendFlow (a separate loan service) and submit a reported balance for comparison: a non-zero difference creates a new exception, while a zero difference creates nothing.
 
@@ -11,7 +11,7 @@ All data is fictional seed data.
 - **Backend:** C# / ASP.NET Core Web API (.NET 10 LTS), EF Core 10, SQL Server 2022, Scalar API docs in development
 - **Frontend:** Angular 22 (standalone components, signals), Angular Material, NgRx for list-page state, nginx in the container build
 - **Infrastructure:** Docker Compose (SQL Server + API + web), multi-stage Dockerfiles
-- **Tests:** xUnit (32 backend tests), Vitest (9 frontend tests)
+- **Tests:** xUnit (40 backend tests), Vitest (12 frontend tests)
 
 ## Quick start (Docker)
 
@@ -66,15 +66,18 @@ On Windows PowerShell, `npm.cmd` / `ng.cmd` avoid the script execution-policy bl
 | POST | `/api/exceptions/{id}/resolve` | Resolve with JSON body `{ "note": "..." }` | 200 / 400 blank or over-long note / 404 / 409 already resolved |
 | POST | `/api/exceptions/{id}/reopen` | Reopen a resolved exception with JSON body `{ "note": "..." }`; clears the resolution fields, history stays in the audit table | 200 / 400 blank or over-long note / 404 / 409 already open |
 | GET | `/api/exceptions/{exceptionId}/audit` | Audit history for an exception, oldest first; an exception with no audit records returns an empty array | 200 / 404 exception not found |
+| GET | `/api/exceptions/{exceptionId}/notes` | Working notes for an exception, newest first; an exception with no notes returns an empty array | 200 / 404 exception not found |
+| POST | `/api/exceptions/{exceptionId}/notes` | Add a working note with JSON body `{ "note": "..." }` | 201 note created / 400 blank or over-long note / 404 exception not found |
+| DELETE | `/api/exceptions/{exceptionId}/notes/{noteId}` | Delete a working note; a note that does not belong to the exception also returns 404 | 204 / 404 note or exception not found |
 | POST | `/api/exceptions/check` | Compare a reported balance against LendFlow's calculated balance; JSON body `{ "loanId": 1, "reportedBalanceCents": 1190000 }`. Creates an exception only on a non-zero difference | 201 exception created / 200 balances match, nothing created / 404 loan not found in LendFlow / 502 upstream failure, no exception created |
 | GET | `/api/loans/{id}` | Current LendFlow balance for a loan, converted to integer cents | 200 / 404 loan not found / 502 upstream failure |
 
 ## Tests
 
 ```powershell
-dotnet test          # backend: 28 unit + 4 integration tests
+dotnet test          # backend: 36 unit + 4 integration tests
 cd frontend
-ng.cmd test          # frontend: 9 Vitest tests
+ng.cmd test          # frontend: 12 Vitest tests
 ```
 
 Backend unit tests call the controllers directly against an EF Core InMemory database and cover the difference calculation, queries, server-side pagination, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). The LendFlow check and loan-balance endpoints are tested with a fake `HttpMessageHandler` that returns canned upstream responses, covering exception creation, zero difference, loan-not-found, and upstream-error paths without a live LendFlow. Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
