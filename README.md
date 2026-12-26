@@ -11,7 +11,7 @@ All data is fictional seed data.
 - **Backend:** C# / ASP.NET Core Web API (.NET 10 LTS), EF Core 10, SQL Server 2022, Scalar API docs in development
 - **Frontend:** Angular 22 (standalone components, signals), Angular Material, NgRx for list-page state, nginx in the container build
 - **Infrastructure:** Docker Compose (SQL Server + API + web), multi-stage Dockerfiles
-- **Tests:** xUnit (41 backend tests), Vitest (12 frontend tests)
+- **Tests:** xUnit (45 backend tests), Vitest (12 frontend tests)
 
 ## Quick start (Docker)
 
@@ -90,12 +90,12 @@ All endpoints except login require an `Authorization: Bearer <token>` header; wi
 ## Tests
 
 ```powershell
-dotnet test          # backend: 36 unit + 5 integration tests
+dotnet test          # backend: 36 unit + 9 integration tests
 cd frontend
 ng.cmd test          # frontend: 12 Vitest tests
 ```
 
-Backend unit tests call the controllers directly against an EF Core InMemory database and cover the difference calculation, queries, server-side pagination, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). The LendFlow check and loan-balance endpoints are tested with a fake `HttpMessageHandler` that returns canned upstream responses, covering exception creation, zero difference, loan-not-found, and upstream-error paths without a live LendFlow. Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes; they log in for a real token, and one test verifies that a request without a token returns 401. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
+Backend unit tests call the controllers directly against an EF Core InMemory database and cover the difference calculation, queries, server-side pagination, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). The LendFlow check and loan-balance endpoints are tested with a fake `HttpMessageHandler` that returns canned upstream responses, covering exception creation, zero difference, loan-not-found, and upstream-error paths without a live LendFlow. Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes; they log in for a real token, and cover authentication and authorization end to end: login success, wrong password and unknown user both returning 401, a request without a token returning 401, and a regular (non-Admin) user deleting a working note returning 403. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
 
 ## Design decisions
 

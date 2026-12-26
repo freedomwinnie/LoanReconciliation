@@ -120,4 +120,15 @@ public class ExceptionApiTests : IClassFixture<CustomWebApplicationFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
+
+    [Fact]
+    public async Task DeleteNote_UserRole_ReturnsForbidden()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        var response = await client.DeleteAsync("/api/exceptions/2/notes/1");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+
+    }
 }
