@@ -51,9 +51,11 @@ export class ExceptionDetails {
   exceptionNotes = signal<ExceptionNote[] | null>(null);
   noteMessage = signal<string | null>(null);
   noteText = signal<string | null>(null);
+  role = signal<string | null>(null);
+  actor = signal<string | null>(null);
 
   // Audit record fields
-  auditDisplayedColumns = ['id', 'exceptionId', 'createdAtUtc', 'note', 'status'];
+  auditDisplayedColumns = ['id', 'exceptionId', 'createdAtUtc', 'note', 'actor', 'status'];
   noteDisplayColumns = ['id', 'exceptionId', 'createdAtUtc', 'note', 'actions'];
 
   constructor() {
@@ -75,6 +77,7 @@ export class ExceptionDetails {
     this.api.getNotes(exceptionId).subscribe({
       next: (data) => {
         this.exceptionNotes.set(data);
+        this.role.set(localStorage.getItem('role'));
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 404) {
@@ -171,6 +174,7 @@ export class ExceptionDetails {
         this.submitting.set(false);
         this.reopenNote.set('');
         this.checkAuditByExceptionId();
+        this.actor.set(localStorage.getItem('username'));
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 409) {
@@ -202,6 +206,7 @@ export class ExceptionDetails {
         this.submitting.set(false);
         this.resolutionNote.set('');
         this.checkAuditByExceptionId();
+        this.actor.set(localStorage.getItem('username'));
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 409) {

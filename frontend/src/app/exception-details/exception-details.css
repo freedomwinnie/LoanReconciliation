@@ -10,6 +10,6 @@ mat-chip.resolved {
   background: var(--status-resolved-bg);
   color: var(--status-resolved-fg);
 }
-
+mat-card, mat-card-header{ margin-bottom: 16px; }
 .note-cell {white-space: pre-line;}
 

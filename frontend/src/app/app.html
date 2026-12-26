@@ -1,7 +1,9 @@
 <mat-toolbar color="primary">
   <span>{{ title() }}</span>
-  <span class="username">{{ username() }}</span>
-  <button mat-flat-button (click)="logout()">Log out</button>
+  @if (username()) {
+    <span class="username">{{ username() }}</span>
+    <button mat-flat-button (click)="logout()">Log out</button>
+  }
 </mat-toolbar>
 
 <main>

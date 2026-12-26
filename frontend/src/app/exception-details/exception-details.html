@@ -75,6 +75,13 @@
         </td>
       </ng-container>
 
+      <ng-container matColumnDef="actor">
+        <th mat-header-cell *matHeaderCellDef>Actor</th>
+        <td mat-cell *matCellDef="let e" class="note-cell">
+          {{ e.actor }}
+        </td>
+      </ng-container>
+
       <ng-container matColumnDef="createdAtUtc">
         <th mat-header-cell *matHeaderCellDef>Created Time</th>
         <td mat-cell *matCellDef="let e">
@@ -111,6 +118,7 @@
           {{ e.createdAtUtc | date: 'medium' }}
         </td>
       </ng-container>
+
       <ng-container matColumnDef="note">
         <th mat-header-cell *matHeaderCellDef>Note</th>
         <td mat-cell *matCellDef="let e" class="note-cell">
@@ -121,7 +129,9 @@
       <ng-container matColumnDef="actions">
         <th mat-header-cell *matHeaderCellDef></th>
         <td mat-cell *matCellDef="let e">
-          <button mat-button (click)="deleteNotes(e.id)">Delete</button>
+          @if (role() === 'Admin') {
+            <button mat-button [] (click)="deleteNotes(e.id)">Delete</button>
+          }
         </td>
       </ng-container>
 

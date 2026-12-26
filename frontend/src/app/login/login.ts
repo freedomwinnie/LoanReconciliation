@@ -9,6 +9,7 @@ import { AuthApi } from '../auth-api';
 import { MatInput } from '@angular/material/input';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   imports: [FormsModule, MatIconModule, MatButtonModule, MatCardModule, MatInputModule, MatInput, MatLabel, MatFormField, MatIcon],
@@ -31,7 +32,7 @@ export class Login {
   login() {
     this.error.set(null);
     var username = this.username()?.trim();
-    var password = this.password()?.trim();
+    var password = this.password();
     if (!username || !password) {
       this.error.set('Invalid username or password.');
       return;
@@ -48,8 +49,12 @@ export class Login {
         this.checking.set(false);
         this.route.navigateByUrl('/');
       },
-      error: () => {
-        this.error.set('Invalid username or password.');
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 401) {
+          this.error.set('Invalid username or password.');
+        } else {
+          this.error.set('Login failed.');
+        }
         this.checking.set(false);
       },
     });
