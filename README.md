@@ -1,6 +1,6 @@
 # LoanReconciliation
 
-A full-stack loan reconciliation exception-handling console. When a loan's reported balance does not match the system-calculated balance, an exception is recorded; users filter exceptions by status, open a detail view, and resolve each one with a mandatory note. A resolved exception can be reopened with a note if further investigation is needed. Every resolution and reopen writes an audit record in the same transaction as the status change. Users can also add working notes to an exception and delete them; notes are user content, while the audit history is append-only and is never deleted.
+A full-stack loan reconciliation exception-handling console. When a loan's reported balance does not match the system-calculated balance, an exception is recorded; users filter exceptions by status, open a detail view, and resolve each one with a mandatory note. A resolved exception can be reopened with a note if further investigation is needed. Every resolution and reopen writes an audit record in the same transaction as the status change. Users can also add working notes to an exception and delete them; notes are user content, while the audit history is append-only and is never deleted. Access requires login: the API issues a JWT, and every endpoint except login requires it.
 
 From the UI, users can also query a loan's current balance from LendFlow (a separate loan service) and submit a reported balance for comparison: a non-zero difference creates a new exception, while a zero difference creates nothing.
 
@@ -11,19 +11,28 @@ All data is fictional seed data.
 - **Backend:** C# / ASP.NET Core Web API (.NET 10 LTS), EF Core 10, SQL Server 2022, Scalar API docs in development
 - **Frontend:** Angular 22 (standalone components, signals), Angular Material, NgRx for list-page state, nginx in the container build
 - **Infrastructure:** Docker Compose (SQL Server + API + web), multi-stage Dockerfiles
-- **Tests:** xUnit (40 backend tests), Vitest (12 frontend tests)
+- **Tests:** xUnit (41 backend tests), Vitest (12 frontend tests)
 
 ## Quick start (Docker)
 
 Prerequisite: Docker with Compose.
 
 ```powershell
-Copy-Item .env.example .env   # then set MSSQL_SA_PASSWORD in .env
+Copy-Item .env.example .env   # then set MSSQL_SA_PASSWORD and JWT_KEY in .env
 
 docker compose up --build
 ```
 
-Then open http://localhost:4200. The API is at http://localhost:5140/api/exceptions.
+`JWT_KEY` is the JWT signing key; use a random string of at least 32 characters. It is injected into the API container as `Jwt__Key` and must not be committed.
+
+Then open http://localhost:4200 and log in with a seeded demo account:
+
+| Username | Password | Role |
+|---|---|---|
+| `Admin1` | `Admin123!` | Admin |
+| `User1` | `User123!` | User |
+
+Both roles can view exceptions, resolve/reopen them, run loan checks, and add working notes. Deleting a working note is Admin-only; a regular user gets 403. The API is at http://localhost:5140/api/exceptions and requires the login token.
 
 On first start the API waits for the SQL Server healthcheck, applies EF Core migrations, and seeds three demo exceptions: Id 1 and 2 are Open (ready to resolve from the UI), Id 3 is already Resolved with an audit record.
 
@@ -34,18 +43,21 @@ docker compose down       # stop containers, keep the data volume
 docker compose down -v    # also delete the volume; next start reseeds
 ```
 
-The SA password lives only in `.env`, which is git-ignored. SQL Server is exposed on host port 11434 for inspection with SSMS or sqlcmd.
+The SA password and JWT key live only in `.env`, which is git-ignored. SQL Server is exposed on host port 11434 for inspection with SSMS or sqlcmd.
 
 ## Local development
 
 Prerequisites: .NET 10 SDK, Node.js, Angular CLI, and a reachable SQL Server.
 
-Backend (connection string via dotnet user-secrets, never committed):
+Backend (connection string and JWT signing key via dotnet user-secrets, never committed):
 
 ```powershell
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=127.0.0.1,11433;Database=LoanReconciliationDb;User Id=sa;Password=<your-password>;TrustServerCertificate=True" --project src\LoanReconciliation.Api
+dotnet user-secrets set "Jwt:Key" "<random-string-at-least-32-characters>" --project src\LoanReconciliation.Api
 dotnet run --project src\LoanReconciliation.Api --launch-profile http
 ```
+
+Log in with the same seeded demo accounts as in the Docker quick start (`Admin1` / `Admin123!` or `User1` / `User123!`).
 
 Frontend (separate terminal):
 
@@ -59,28 +71,31 @@ On Windows PowerShell, `npm.cmd` / `ng.cmd` avoid the script execution-policy bl
 
 ## API
 
+All endpoints except login require an `Authorization: Bearer <token>` header; without a valid token they return 401.
+
 | Method | Path | Description | Responses |
 |---|---|---|---|
-| GET | `/api/exceptions` | Paged list of exceptions; optional `?status=Open` or `?status=Resolved` filter, `?page=1&pageSize=10` pagination. Returns `{ items, totalCount, page, pageSize }` | 200; 400 for an invalid status value or `pageSize` outside 1-100 |
-| GET | `/api/exceptions/{id}` | Single exception, including computed `differenceCents` | 200 / 404 |
-| POST | `/api/exceptions/{id}/resolve` | Resolve with JSON body `{ "note": "..." }` | 200 / 400 blank or over-long note / 404 / 409 already resolved |
-| POST | `/api/exceptions/{id}/reopen` | Reopen a resolved exception with JSON body `{ "note": "..." }`; clears the resolution fields, history stays in the audit table | 200 / 400 blank or over-long note / 404 / 409 already open |
-| GET | `/api/exceptions/{exceptionId}/audit` | Audit history for an exception, oldest first; an exception with no audit records returns an empty array | 200 / 404 exception not found |
-| GET | `/api/exceptions/{exceptionId}/notes` | Working notes for an exception, newest first; an exception with no notes returns an empty array | 200 / 404 exception not found |
-| POST | `/api/exceptions/{exceptionId}/notes` | Add a working note with JSON body `{ "note": "..." }` | 201 note created / 400 blank or over-long note / 404 exception not found |
-| DELETE | `/api/exceptions/{exceptionId}/notes/{noteId}` | Delete a working note; a note that does not belong to the exception also returns 404 | 204 / 404 note or exception not found |
-| POST | `/api/exceptions/check` | Compare a reported balance against LendFlow's calculated balance; JSON body `{ "loanId": 1, "reportedBalanceCents": 1190000 }`. Creates an exception only on a non-zero difference | 201 exception created / 200 balances match, nothing created / 404 loan not found in LendFlow / 502 upstream failure, no exception created |
-| GET | `/api/loans/{id}` | Current LendFlow balance for a loan, converted to integer cents | 200 / 404 loan not found / 502 upstream failure |
+| POST | `/api/auth/login` | Log in with JSON body `{ "username": "...", "password": "..." }`; returns `{ token, expiresAtUtc, username, role }` | 200 / 400 blank username or password / 401 invalid username or password |
+| GET | `/api/exceptions` | Paged list of exceptions; optional `?status=Open` or `?status=Resolved` filter, `?page=1&pageSize=10` pagination. Returns `{ items, totalCount, page, pageSize }` | 200; 400 for an invalid status value or `pageSize` outside 1-100; 401 no/invalid token |
+| GET | `/api/exceptions/{id}` | Single exception, including computed `differenceCents` | 200 / 401 / 404 |
+| POST | `/api/exceptions/{id}/resolve` | Resolve with JSON body `{ "note": "..." }` | 200 / 400 blank or over-long note / 401 / 404 / 409 already resolved |
+| POST | `/api/exceptions/{id}/reopen` | Reopen a resolved exception with JSON body `{ "note": "..." }`; clears the resolution fields, history stays in the audit table | 200 / 400 blank or over-long note / 401 / 404 / 409 already open |
+| GET | `/api/exceptions/{exceptionId}/audit` | Audit history for an exception, newest first; an exception with no audit records returns an empty array | 200 / 401 / 404 exception not found |
+| GET | `/api/exceptions/{exceptionId}/notes` | Working notes for an exception, newest first; an exception with no notes returns an empty array | 200 / 401 / 404 exception not found |
+| POST | `/api/exceptions/{exceptionId}/notes` | Add a working note with JSON body `{ "note": "..." }` | 201 note created / 400 blank or over-long note / 401 / 404 exception not found |
+| DELETE | `/api/exceptions/{exceptionId}/notes/{noteId}` | Delete a working note (Admin only); a note that does not belong to the exception also returns 404 | 204 / 401 / 403 not an Admin / 404 note or exception not found |
+| POST | `/api/exceptions/check` | Compare a reported balance against LendFlow's calculated balance; JSON body `{ "loanId": 1, "reportedBalanceCents": 1190000 }`. Creates an exception only on a non-zero difference | 201 exception created / 200 balances match, nothing created / 401 / 404 loan not found in LendFlow / 502 upstream failure, no exception created |
+| GET | `/api/loans/{id}` | Current LendFlow balance for a loan, converted to integer cents | 200 / 401 / 404 loan not found / 502 upstream failure |
 
 ## Tests
 
 ```powershell
-dotnet test          # backend: 36 unit + 4 integration tests
+dotnet test          # backend: 36 unit + 5 integration tests
 cd frontend
 ng.cmd test          # frontend: 12 Vitest tests
 ```
 
-Backend unit tests call the controllers directly against an EF Core InMemory database and cover the difference calculation, queries, server-side pagination, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). The LendFlow check and loan-balance endpoints are tested with a fake `HttpMessageHandler` that returns canned upstream responses, covering exception creation, zero difference, loan-not-found, and upstream-error paths without a live LendFlow. Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
+Backend unit tests call the controllers directly against an EF Core InMemory database and cover the difference calculation, queries, server-side pagination, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). The LendFlow check and loan-balance endpoints are tested with a fake `HttpMessageHandler` that returns canned upstream responses, covering exception creation, zero difference, loan-not-found, and upstream-error paths without a live LendFlow. Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes; they log in for a real token, and one test verifies that a request without a token returns 401. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
 
 ## Design decisions
 
@@ -93,7 +108,8 @@ Backend unit tests call the controllers directly against an EF Core InMemory dat
 - **Server-side pagination.** The list endpoint pages in the database with `Skip`/`Take` and returns `totalCount` alongside the page, so the client only downloads one page. `pageSize` is capped at 100 to prevent pulling the whole table through the API.
 - **UTC everywhere.** Timestamps are stored as UTC and serialized with the `Z` suffix; the frontend converts to local time for display.
 - **State management by scale.** The list page uses classic NgRx (actions / reducer / effects / selectors) for shared, traceable state; the detail page keeps local state in signals.
-- **Secrets out of source.** Local connection strings live in dotnet user-secrets; the container password is injected from `.env` via environment variables.
+- **Authentication and authorization.** Accounts are seeded users (no self-registration); passwords are stored only as salted hashes via ASP.NET Core Identity's `PasswordHasher`, never in plain text. Login returns a JWT (HMAC-SHA256, 1-hour expiry) carrying username and role claims, signed with a key from configuration (user-secrets locally, an environment variable in containers). Controllers are covered by `[Authorize]`, and deleting a working note additionally requires the Admin role, so 401 means "not logged in" and 403 means "logged in but not allowed". Login failures return one generic message whether the username exists or not, so accounts cannot be enumerated from the response. Resolve/reopen audit records capture the acting username (`Actor`) from the token. On the frontend, an HTTP interceptor attaches the token to every request and redirects to the login page on 401, and a route guard sends unauthenticated visitors to login; the guard is only a UX layer — the API verifies the token signature on every request. The token is kept in `localStorage`, the standard SPA trade-off: simple and survives refresh, but readable by any injected script, so the short expiry limits exposure; a production app would weigh an httpOnly cookie instead.
+- **Secrets out of source.** Local connection strings and the JWT signing key live in dotnet user-secrets; the container password and JWT key are injected from `.env` via environment variables.
 
 ## Project structure
 
@@ -106,7 +122,7 @@ src/
 tests/
   LoanReconciliation.Tests/    xUnit unit and integration tests
 frontend/
-  src/app/                     Angular app: list page with loan check form (NgRx), detail/resolve/reopen page (signals)
+  src/app/                     Angular app: login page, list page with loan check form (NgRx), detail/resolve/reopen page (signals), auth interceptor and route guard
   Dockerfile                   Node build stage, nginx runtime stage
   nginx.conf                   SPA fallback so deep links survive a refresh
 compose.yaml                   sqlserver + api + web orchestration
@@ -115,6 +131,7 @@ compose.yaml                   sqlserver + api + web orchestration
 ## Known limitations and next steps
 
 - Concurrent resolves are not yet guarded by optimistic concurrency; sequential duplicate resolves return 409, but two simultaneous requests could both pass the Open check. Planned fix: a rowversion token or conditional update.
-- No authentication yet, so audit records do not capture who resolved or reopened an exception.
+- Login has no rate limiting or account lockout, so passwords can be retried indefinitely; a production deployment would add throttling.
+- JWTs cannot be revoked before their 1-hour expiry (no blacklist or refresh-token flow); logging out only discards the token on the client.
 - Responses return the entity directly; a response DTO would decouple the contract further.
 - Sorting and search are not implemented; the seed data set is intentionally small.

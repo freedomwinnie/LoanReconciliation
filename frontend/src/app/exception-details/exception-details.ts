@@ -39,7 +39,7 @@ import { MatTableModule } from '@angular/material/table';
 })
 export class ExceptionDetails {
   private api = inject(ExceptionApi);
-  private route = inject(ActivatedRoute);
+  private router = inject(ActivatedRoute);
 
   exception = signal<ReconciliationException | null>(null);
   loading = signal(false);
@@ -57,7 +57,7 @@ export class ExceptionDetails {
   noteDisplayColumns = ['id', 'exceptionId', 'createdAtUtc', 'note', 'actions'];
 
   constructor() {
-    const id = Number(this.route.snapshot.paramMap.get('id'));
+    const id = Number(this.router.snapshot.paramMap.get('id'));
     this.load(id);
   }
 

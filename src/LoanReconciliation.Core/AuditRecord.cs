@@ -7,4 +7,5 @@ public class AuditRecord
     public AuditAction Action { get; set; }
     public string Note { get; set; } = "";
     public DateTime CreatedAtUtc { get; set; }
+    public string? Actor { get; set; }
 }

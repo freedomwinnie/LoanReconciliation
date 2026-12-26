@@ -24,6 +24,7 @@ services:
       ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=LoanReconciliationDb;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
       ASPNETCORE_URLS: "http://+:8080"
       LendFlow__BaseUrl: "http://host.docker.internal:8000"
+      Jwt__Key: ${JWT_KEY}
     ports:
       - "5140:8080"
     depends_on:

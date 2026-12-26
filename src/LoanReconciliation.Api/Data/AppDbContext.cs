@@ -12,6 +12,7 @@ public class AppDbContext : DbContext
     public DbSet<AuditRecord> AuditRecords => Set<AuditRecord>();
     //new table - ExceptionNote
     public DbSet<ExceptionNote> ExceptionNotes => Set<ExceptionNote>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -19,6 +20,28 @@ public class AppDbContext : DbContext
             v => v,
             v => DateTime.SpecifyKind(v, DateTimeKind.Utc)
         );
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.HasKey(u => u.Id);
+            entity.Property(u => u.Username).HasMaxLength(50);
+            entity.HasIndex(u => u.Username).IsUnique();
+            entity.Property(u => u.Role).HasConversion<string>();
+            entity.HasData(new User
+            {
+                Id = 1,
+                Username = "Admin1",
+                PasswordHash = "AQAAAAEAAYagAAAAEBVanyhqG+LdG2Za505wBQnz3P96j/YZgZupXbdCo8L1nGLG8Nteu0QNchHt7Hz34g==",
+                Role = Role.Admin,
+            });
+            entity.HasData(new User
+            {
+                Id = 2,
+                Username = "User1",
+                PasswordHash = "AQAAAAEAAYagAAAAEG7CjOa8WxGSyiy9XunP7dTHFqZTXmFFrKSpHQu+yYObSykebnftt+RaV7R+uk1Mww==",
+                Role = Role.User,
+            });
+        });
 
         modelBuilder.Entity<ExceptionNote>(entity =>
         {
@@ -28,7 +51,7 @@ public class AppDbContext : DbContext
             WithMany().
             HasForeignKey(e => e.ExceptionId);
 
-            entity.Property(e => e.Note).HasConversion<string>().HasMaxLength(1000);
+            entity.Property(e => e.Note).HasMaxLength(1000);
             entity.Property(e => e.CreatedAtUtc).HasConversion(utcConverter);
 
             entity.HasData(new ExceptionNote
@@ -59,7 +82,8 @@ public class AppDbContext : DbContext
                 ExceptionId = 3,
                 Action = AuditAction.Resolved,
                 Note = "Reported balance included a pending payment; Verified and closed.",
-                CreatedAtUtc = new DateTime(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc)
+                CreatedAtUtc = new DateTime(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc),
+                Actor = "system"
             });
         });
 
@@ -95,6 +119,7 @@ public class AppDbContext : DbContext
                     ReportedBalanceCents = 1196000,
                     Status = ExceptionStatus.Open,
                     CreatedAtUtc = new DateTime(2026, 12, 15, 9, 0, 1, DateTimeKind.Utc)
+
                 },
                 new ReconciliationException
                 {

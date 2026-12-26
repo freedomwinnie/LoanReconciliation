@@ -4,10 +4,12 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using LoanReconciliation.Api.Dtos;
 using LoanReconciliation.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 
 namespace LoanReconciliation.Api.Controllers;
 
 // Convention-based routing
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class ExceptionsController : ControllerBase
@@ -21,14 +23,15 @@ public class ExceptionsController : ControllerBase
         _lendFlowClient = lendFlowClient;
     }
 
-    private void AddAudit(int exceptionId, AuditAction action, string note, DateTime time)
+    private void AddAudit(int exceptionId, AuditAction action, string note, DateTime time, string actor)
     {
         _db.AuditRecords.Add(new AuditRecord
         {
             ExceptionId = exceptionId,
             Action = action,
             Note = note,
-            CreatedAtUtc = time
+            CreatedAtUtc = time,
+            Actor = actor
         });
 
     }
@@ -145,8 +148,9 @@ public class ExceptionsController : ControllerBase
         exception.ResolvedAtUtc = now;
         exception.ResolutionNote = note;
 
+        var actor = User.Identity?.Name ?? "unknown";
         //use AddAudit
-        AddAudit(exception.Id, AuditAction.Resolved, note, now);
+        AddAudit(exception.Id, AuditAction.Resolved, note, now, actor);
 
         await _db.SaveChangesAsync();
 
@@ -185,7 +189,9 @@ public class ExceptionsController : ControllerBase
         exception.ResolutionNote = null;
         exception.ResolvedAtUtc = null;
 
-        AddAudit(exception.Id, AuditAction.Reopened, note, now);
+        var actor = User.Identity?.Name ?? "unknown";
+
+        AddAudit(exception.Id, AuditAction.Reopened, note, now, actor);
         await _db.SaveChangesAsync();
 
         return Ok(exception);
@@ -291,6 +297,7 @@ public class ExceptionsController : ControllerBase
     }
 
     // Delete note
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{exceptionId}/notes/{noteId}")]
     public async Task<ActionResult> DeleteNote(int exceptionId, int noteId)
     {

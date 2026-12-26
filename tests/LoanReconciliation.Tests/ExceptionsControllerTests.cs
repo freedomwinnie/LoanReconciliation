@@ -9,6 +9,8 @@ using Microsoft.Extensions.Configuration;
 using LoanReconciliation.Api.Services;
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Http.HttpResults;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 
 namespace LoanReconciliation.Tests;
 
@@ -18,7 +20,9 @@ public class ExceptionsControllerTests
     private static AppDbContext CreateContext()
     {
         // Create a temp. DB with seed data
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        var options = new DbContextOptionsBuilder<AppDbContext>().
+            UseInMemoryDatabase(Guid.NewGuid().ToString()).
+            Options;
 
         var context = new AppDbContext(options);
         context.Database.EnsureCreated();
@@ -45,10 +49,21 @@ public class ExceptionsControllerTests
             new FakeHttpClientFactory(handler),
             CreateConfiguration()
         );
-        return new ExceptionsController(
-            context,
-            lendFlowClient
+
+        var identity = new ClaimsIdentity(
+            [new Claim(ClaimTypes.Name, "tester")],
+            authenticationType: "Test"
         );
+        var testUser = new ClaimsPrincipal(identity);
+        var httpContext = new DefaultHttpContext();
+        httpContext.User = testUser;
+        var controllerContext = new ControllerContext();
+        controllerContext.HttpContext = httpContext;
+
+        var controller = new ExceptionsController(context, lendFlowClient);
+        controller.ControllerContext = controllerContext;
+
+        return controller;
     }
 
     [Fact]
@@ -171,6 +186,7 @@ public class ExceptionsControllerTests
         var audit = await context.AuditRecords.SingleAsync(a => a.ExceptionId == 1);
         Assert.Equal(AuditAction.Resolved, audit.Action);
         Assert.Equal("Verified with servicing team.", audit.Note);
+        Assert.Equal("tester", audit.Actor);
     }
 
     [Fact]
@@ -193,6 +209,8 @@ public class ExceptionsControllerTests
         var audit = await context.AuditRecords.SingleAsync(a => a.ExceptionId == 3 && a.Action == AuditAction.Reopened);
         Assert.Equal(AuditAction.Reopened, audit.Action);
         Assert.Equal("Further investigation needed.", audit.Note);
+        Assert.Equal("tester", audit.Actor);
+
     }
 
     [Fact]

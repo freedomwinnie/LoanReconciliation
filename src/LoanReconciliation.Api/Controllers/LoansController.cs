@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Mvc;
 using LoanReconciliation.Api.Dtos;
 using LoanReconciliation.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 
 namespace LoanReconciliation.Api.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class LoansController : ControllerBase

@@ -35,6 +35,9 @@ namespace LoanReconciliation.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("Actor")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -57,6 +60,7 @@ namespace LoanReconciliation.Api.Migrations
                         {
                             Id = 1,
                             Action = "Resolved",
+                            Actor = "system",
                             CreatedAtUtc = new DateTime(2026, 12, 15, 10, 0, 0, 0, DateTimeKind.Utc),
                             ExceptionId = 3,
                             Note = "Reported balance included a pending payment; Verified and closed."
@@ -170,6 +174,50 @@ namespace LoanReconciliation.Api.Migrations
                             ResolutionNote = "Reported balance included a pending payment; Verified and closed.",
                             ResolvedAtUtc = new DateTime(2026, 12, 15, 10, 0, 0, 0, DateTimeKind.Utc),
                             Status = "Resolved"
+                        });
+                });
+
+            modelBuilder.Entity("LoanReconciliation.Core.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Username")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasFilter("[Username] IS NOT NULL");
+
+                    b.ToTable("Users");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            PasswordHash = "AQAAAAEAAYagAAAAEBVanyhqG+LdG2Za505wBQnz3P96j/YZgZupXbdCo8L1nGLG8Nteu0QNchHt7Hz34g==",
+                            Role = "Admin",
+                            Username = "Admin1"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            PasswordHash = "AQAAAAEAAYagAAAAEG7CjOa8WxGSyiy9XunP7dTHFqZTXmFFrKSpHQu+yYObSykebnftt+RaV7R+uk1Mww==",
+                            Role = "User",
+                            Username = "User1"
                         });
                 });
 
