@@ -24,6 +24,41 @@ public class AuthController : ControllerBase
         _config = config;
     }
 
+
+    [HttpPost("register")]
+    public async Task<ActionResult> Register([FromBody] RegisterRequest request)
+    {
+        var username = request.Username.Trim();
+        if (username == "")
+        {
+            return BadRequest("Username is missing");
+        }
+
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Username == username);
+        if (user is not null)
+        {
+            return Conflict("Username already exists.");
+        }
+        var password = request.Password;
+        user = new User
+        {
+            Username = username,
+            Role = Role.User
+        };
+        var passwordHash = new PasswordHasher<User>().HashPassword(user, password);
+        user.PasswordHash = passwordHash;
+
+        _db.Users.Add(user);
+        try { await _db.SaveChangesAsync(); }
+        catch (DbUpdateException)
+        {
+            return Conflict("Username already exists.");
+        }
+
+
+        return StatusCode(201);
+    }
+
     [HttpPost("login")]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {

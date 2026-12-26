@@ -8,7 +8,7 @@ using LoanReconciliation.Api.Dtos;
 using LoanReconciliation.Core;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Identity.Client;
+
 namespace LoanReconciliation.Tests;
 
 public class ExceptionApiTests : IClassFixture<CustomWebApplicationFactory>

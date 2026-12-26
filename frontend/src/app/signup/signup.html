@@ -1,0 +1,50 @@
+<mat-card>
+  <mat-card-header>
+    <mat-card-title>Sign up</mat-card-title>
+  </mat-card-header>
+
+  <mat-card-content>
+    <div>
+      <mat-form-field appearance="outline">
+        <mat-label>Username</mat-label>
+        <input matInput [ngModel]="username()" (ngModelChange)="username.set($event)" />
+      </mat-form-field>
+    </div>
+    <div>
+      <mat-form-field appearance="outline">
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          [type]="showPassword() ? 'text' : 'password'"
+          (keyup.enter)="signup()"
+          [ngModel]="password()"
+          (ngModelChange)="password.set($event)"
+        />
+        <button matIconButton matSuffix (click)="showPassword.set(!showPassword())">
+          <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
+      </mat-form-field>
+    </div>
+    <div>
+      <mat-form-field appearance="outline">
+        <mat-label>Confirm Password</mat-label>
+        <input
+          matInput
+          [type]="showPassword() ? 'text' : 'password'"
+          (keyup.enter)="signup()"
+          [ngModel]="confirmedPassword()"
+          (ngModelChange)="confirmedPassword.set($event)"
+        />
+      </mat-form-field>
+    </div>
+    <div>
+      <button mat-flat-button (click)="signup()" [disabled]="checking()">Sign up</button>
+    </div>
+    <div>
+      <p>Already have an account? <a mat-button routerLink="/login">Log in</a></p>
+    </div>
+  </mat-card-content>
+</mat-card>
+@if (error()) {
+  <p>{{ error() }}</p>
+}

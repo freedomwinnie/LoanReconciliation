@@ -12,7 +12,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
   return next(req).pipe(
     catchError((err: HttpErrorResponse) => {
-      if (!req.url.includes('auth/login') && err.status === 401) {
+      if (!req.url.includes('/auth/') && err.status === 401) {
         localStorage.removeItem('token');
         localStorage.removeItem('role');
         localStorage.removeItem('username');

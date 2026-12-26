@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MatIconModule, MatIcon } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -12,7 +12,18 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
-  imports: [FormsModule, MatIconModule, MatButtonModule, MatCardModule, MatInputModule, MatInput, MatLabel, MatFormField, MatIcon],
+  imports: [
+    FormsModule,
+    RouterLink,
+    MatIconModule,
+    MatButtonModule,
+    MatCardModule,
+    MatInputModule,
+    MatInput,
+    MatLabel,
+    MatFormField,
+    MatIcon,
+  ],
   selector: 'app-login',
   styleUrl: './login.css',
   templateUrl: './login.html',

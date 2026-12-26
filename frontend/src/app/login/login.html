@@ -28,6 +28,9 @@
     <div>
       <button mat-flat-button (click)="login()" [disabled]="checking()">Login</button>
     </div>
+    <div>
+      <p>No account? <a mat-button routerLink="/signup">Sign up</a></p>
+    </div>
   </mat-card-content>
 </mat-card>
 @if (error()) {

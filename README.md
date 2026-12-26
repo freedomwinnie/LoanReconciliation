@@ -1,6 +1,6 @@
 # LoanReconciliation
 
-A full-stack loan reconciliation exception-handling console. When a loan's reported balance does not match the system-calculated balance, an exception is recorded; users filter exceptions by status, open a detail view, and resolve each one with a mandatory note. A resolved exception can be reopened with a note if further investigation is needed. Every resolution and reopen writes an audit record in the same transaction as the status change. Users can also add working notes to an exception and delete them; notes are user content, while the audit history is append-only and is never deleted. Access requires login: the API issues a JWT, and every endpoint except login requires it.
+A full-stack loan reconciliation exception-handling console. When a loan's reported balance does not match the system-calculated balance, an exception is recorded; users filter exceptions by status, open a detail view, and resolve each one with a mandatory note. A resolved exception can be reopened with a note if further investigation is needed. Every resolution and reopen writes an audit record in the same transaction as the status change. Users can also add working notes to an exception and delete them; notes are user content, while the audit history is append-only and is never deleted. Access requires login: the API issues a JWT, and every endpoint except login and registration requires it. New users can register from the sign-up page; registration always creates a regular User account.
 
 From the UI, users can also query a loan's current balance from LendFlow (a separate loan service) and submit a reported balance for comparison: a non-zero difference creates a new exception, while a zero difference creates nothing.
 
@@ -11,7 +11,7 @@ All data is fictional seed data.
 - **Backend:** C# / ASP.NET Core Web API (.NET 10 LTS), EF Core 10, SQL Server 2022, Scalar API docs in development
 - **Frontend:** Angular 22 (standalone components, signals), Angular Material, NgRx for list-page state, nginx in the container build
 - **Infrastructure:** Docker Compose (SQL Server + API + web), multi-stage Dockerfiles
-- **Tests:** xUnit (45 backend tests), Vitest (12 frontend tests)
+- **Tests:** xUnit (52 backend tests), Vitest (12 frontend tests)
 
 ## Quick start (Docker)
 
@@ -32,7 +32,7 @@ Then open http://localhost:4200 and log in with a seeded demo account:
 | `Admin1` | `Admin123!` | Admin |
 | `User1` | `User123!` | User |
 
-Both roles can view exceptions, resolve/reopen them, run loan checks, and add working notes. Deleting a working note is Admin-only; a regular user gets 403. The API is at http://localhost:5140/api/exceptions and requires the login token.
+You can also create your own account via **Sign up** on the login page; self-registration always creates a regular User account (Admin accounts are seeded only), then redirects to login. Both roles can view exceptions, resolve/reopen them, run loan checks, and add working notes. Deleting a working note is Admin-only; a regular user gets 403. The API is at http://localhost:5140/api/exceptions and requires the login token.
 
 On first start the API waits for the SQL Server healthcheck, applies EF Core migrations, and seeds three demo exceptions: Id 1 and 2 are Open (ready to resolve from the UI), Id 3 is already Resolved with an audit record.
 
@@ -71,10 +71,11 @@ On Windows PowerShell, `npm.cmd` / `ng.cmd` avoid the script execution-policy bl
 
 ## API
 
-All endpoints except login require an `Authorization: Bearer <token>` header; without a valid token they return 401.
+All endpoints except login and registration require an `Authorization: Bearer <token>` header; without a valid token they return 401.
 
 | Method | Path | Description | Responses |
 |---|---|---|---|
+| POST | `/api/auth/register` | Register with JSON body `{ "username": "...", "password": "..." }` (username 3-50 characters, password at least 8); always creates a regular User account — any `role` field in the body is ignored. Returns no body; log in afterwards to get a token | 201 created / 400 invalid username or password / 409 username already exists |
 | POST | `/api/auth/login` | Log in with JSON body `{ "username": "...", "password": "..." }`; returns `{ token, expiresAtUtc, username, role }` | 200 / 400 blank username or password / 401 invalid username or password |
 | GET | `/api/exceptions` | Paged list of exceptions; optional `?status=Open` or `?status=Resolved` filter, `?page=1&pageSize=10` pagination. Returns `{ items, totalCount, page, pageSize }` | 200; 400 for an invalid status value or `pageSize` outside 1-100; 401 no/invalid token |
 | GET | `/api/exceptions/{id}` | Single exception, including computed `differenceCents` | 200 / 401 / 404 |
@@ -90,12 +91,12 @@ All endpoints except login require an `Authorization: Bearer <token>` header; wi
 ## Tests
 
 ```powershell
-dotnet test          # backend: 36 unit + 9 integration tests
+dotnet test          # backend: 36 unit + 16 integration tests
 cd frontend
 ng.cmd test          # frontend: 12 Vitest tests
 ```
 
-Backend unit tests call the controllers directly against an EF Core InMemory database and cover the difference calculation, queries, server-side pagination, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). The LendFlow check and loan-balance endpoints are tested with a fake `HttpMessageHandler` that returns canned upstream responses, covering exception creation, zero difference, loan-not-found, and upstream-error paths without a live LendFlow. Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes; they log in for a real token, and cover authentication and authorization end to end: login success, wrong password and unknown user both returning 401, a request without a token returning 401, and a regular (non-Admin) user deleting a working note returning 403. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
+Backend unit tests call the controllers directly against an EF Core InMemory database and cover the difference calculation, queries, server-side pagination, and resolve/reopen state transitions (including that a duplicate resolve or reopen writes no extra audit row). The LendFlow check and loan-balance endpoints are tested with a fake `HttpMessageHandler` that returns canned upstream responses, covering exception creation, zero difference, loan-not-found, and upstream-error paths without a live LendFlow. Integration tests use `WebApplicationFactory` to run the full HTTP pipeline, verifying routing, JSON serialization, model binding, and status codes; they log in for a real token, and cover authentication and authorization end to end: login success, wrong password and unknown user both returning 401, a request without a token returning 401, and a regular (non-Admin) user deleting a working note returning 403. Registration is covered the same way: successful registration returning 201, a duplicate username returning 409, empty or too-short credentials returning 400, a newly registered user logging in and accessing the exception list, that user being forbidden from deleting a note, and a registration body smuggling in an Admin role still creating a regular User. Frontend tests use `HttpTestingController` to verify request URLs, query parameters, and request bodies without a live API.
 
 ## Design decisions
 
@@ -108,7 +109,7 @@ Backend unit tests call the controllers directly against an EF Core InMemory dat
 - **Server-side pagination.** The list endpoint pages in the database with `Skip`/`Take` and returns `totalCount` alongside the page, so the client only downloads one page. `pageSize` is capped at 100 to prevent pulling the whole table through the API.
 - **UTC everywhere.** Timestamps are stored as UTC and serialized with the `Z` suffix; the frontend converts to local time for display.
 - **State management by scale.** The list page uses classic NgRx (actions / reducer / effects / selectors) for shared, traceable state; the detail page keeps local state in signals.
-- **Authentication and authorization.** Accounts are seeded users (no self-registration); passwords are stored only as salted hashes via ASP.NET Core Identity's `PasswordHasher`, never in plain text. Login returns a JWT (HMAC-SHA256, 1-hour expiry) carrying username and role claims, signed with a key from configuration (user-secrets locally, an environment variable in containers). Controllers are covered by `[Authorize]`, and deleting a working note additionally requires the Admin role, so 401 means "not logged in" and 403 means "logged in but not allowed". Login failures return one generic message whether the username exists or not, so accounts cannot be enumerated from the response. Resolve/reopen audit records capture the acting username (`Actor`) from the token. On the frontend, an HTTP interceptor attaches the token to every request and redirects to the login page on 401, and a route guard sends unauthenticated visitors to login; the guard is only a UX layer — the API verifies the token signature on every request. The token is kept in `localStorage`, the standard SPA trade-off: simple and survives refresh, but readable by any injected script, so the short expiry limits exposure; a production app would weigh an httpOnly cookie instead.
+- **Authentication and authorization.** Accounts are seeded demo users plus self-registration; the register DTO has no role field and the server always assigns the regular User role, so nobody can register themselves as Admin (Admin accounts are seeded or promoted out of band). A duplicate username returns 409, checked before insert and also caught from the unique index if two registrations race. Passwords are stored only as salted hashes via ASP.NET Core Identity's `PasswordHasher`, never in plain text. Login returns a JWT (HMAC-SHA256, 1-hour expiry) carrying username and role claims, signed with a key from configuration (user-secrets locally, an environment variable in containers). Controllers are covered by `[Authorize]`, and deleting a working note additionally requires the Admin role, so 401 means "not logged in" and 403 means "logged in but not allowed". Login failures return one generic message whether the username exists or not, so accounts cannot be enumerated from the response. Resolve/reopen audit records capture the acting username (`Actor`) from the token. On the frontend, an HTTP interceptor attaches the token to every request and redirects to the login page on 401, and a route guard sends unauthenticated visitors to login; the guard is only a UX layer — the API verifies the token signature on every request. The token is kept in `localStorage`, the standard SPA trade-off: simple and survives refresh, but readable by any injected script, so the short expiry limits exposure; a production app would weigh an httpOnly cookie instead.
 - **Secrets out of source.** Local connection strings and the JWT signing key live in dotnet user-secrets; the container password and JWT key are injected from `.env` via environment variables.
 
 ## Project structure
@@ -122,7 +123,7 @@ src/
 tests/
   LoanReconciliation.Tests/    xUnit unit and integration tests
 frontend/
-  src/app/                     Angular app: login page, list page with loan check form (NgRx), detail/resolve/reopen page (signals), auth interceptor and route guard
+  src/app/                     Angular app: login/sign-up pages, list page with loan check form (NgRx), detail/resolve/reopen page (signals), auth interceptor and route guard
   Dockerfile                   Node build stage, nginx runtime stage
   nginx.conf                   SPA fallback so deep links survive a refresh
 compose.yaml                   sqlserver + api + web orchestration
@@ -131,7 +132,7 @@ compose.yaml                   sqlserver + api + web orchestration
 ## Known limitations and next steps
 
 - Concurrent resolves are not yet guarded by optimistic concurrency; sequential duplicate resolves return 409, but two simultaneous requests could both pass the Open check. Planned fix: a rowversion token or conditional update.
-- Login has no rate limiting or account lockout, so passwords can be retried indefinitely; a production deployment would add throttling.
+- Login and registration have no rate limiting or account lockout, so passwords can be retried indefinitely; a production deployment would add throttling. Registration returning 409 for a taken username also reveals that the account exists, the usual sign-up trade-off (login itself stays generic).
 - JWTs cannot be revoked before their 1-hour expiry (no blacklist or refresh-token flow); logging out only discards the token on the client.
 - Responses return the entity directly; a response DTO would decouple the contract further.
 - Sorting and search are not implemented; the seed data set is intentionally small.
