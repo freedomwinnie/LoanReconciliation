@@ -100,7 +100,7 @@ public class AuthController : ControllerBase
         {
             Token = tokenString,
             ExpiresAtUtc = expires,
-            Username = username,
+            Username = user.Username,
             Role = user.Role
         });
     }
