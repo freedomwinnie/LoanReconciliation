@@ -75,11 +75,20 @@ namespace LoanReconciliation.Api.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Author")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("ExceptionId")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("LastModifiedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Note")
                         .IsRequired()
@@ -96,6 +105,7 @@ namespace LoanReconciliation.Api.Migrations
                         new
                         {
                             Id = 1,
+                            Author = "system",
                             CreatedAtUtc = new DateTime(2026, 12, 24, 10, 0, 0, 0, DateTimeKind.Utc),
                             ExceptionId = 2,
                             Note = "This is a testing note."

@@ -53,13 +53,16 @@ public class AppDbContext : DbContext
 
             entity.Property(e => e.Note).HasMaxLength(1000);
             entity.Property(e => e.CreatedAtUtc).HasConversion(utcConverter);
+            entity.Property(e => e.LastModifiedAtUtc).HasConversion(utcConverter);
+
 
             entity.HasData(new ExceptionNote
             {
                 Id = 1,
                 ExceptionId = 2,
                 Note = "This is a testing note.",
-                CreatedAtUtc = new DateTime(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc)
+                CreatedAtUtc = new DateTime(2026, 12, 24, 10, 0, 0, DateTimeKind.Utc),
+                Author = "system"
             });
         });
 

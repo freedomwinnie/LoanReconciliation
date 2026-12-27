@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using LoanReconciliation.Api.Dtos;
 using LoanReconciliation.Api.Services;
 using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 
 namespace LoanReconciliation.Api.Controllers;
 
@@ -23,7 +24,7 @@ public class ExceptionsController : ControllerBase
         _lendFlowClient = lendFlowClient;
     }
 
-    private void AddAudit(int exceptionId, AuditAction action, string note, DateTime time, string actor)
+    private void AddAudit(int exceptionId, AuditAction action, string note, DateTime time, string author)
     {
         _db.AuditRecords.Add(new AuditRecord
         {
@@ -31,7 +32,7 @@ public class ExceptionsController : ControllerBase
             Action = action,
             Note = note,
             CreatedAtUtc = time,
-            Actor = actor
+            Actor = author
         });
 
     }
@@ -54,13 +55,14 @@ public class ExceptionsController : ControllerBase
         return exception;
     }
 
-    private ExceptionNote AddNote(int exceptionId, string note, DateTime createdAtUtc)
+    private ExceptionNote AddNote(int exceptionId, string note, DateTime createdAtUtc, string author)
     {
         var exceptionNote = new ExceptionNote
         {
             ExceptionId = exceptionId,
             Note = note,
-            CreatedAtUtc = createdAtUtc
+            CreatedAtUtc = createdAtUtc,
+            Author = author,
         };
         _db.ExceptionNotes.Add(exceptionNote);
         return exceptionNote;
@@ -286,10 +288,10 @@ public class ExceptionsController : ControllerBase
         {
             return NotFound("Exception not found.");
         }
-
+        var author = User.Identity?.Name ?? "unknown";
         var now = DateTime.UtcNow;
 
-        var exceptionNote = AddNote(exceptionId, note, now);
+        var exceptionNote = AddNote(exceptionId, note, now, author);
 
         await _db.SaveChangesAsync();
 
@@ -314,6 +316,48 @@ public class ExceptionsController : ControllerBase
 
         _db.ExceptionNotes.Remove(note);
         await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // Patch note
+    [HttpPatch("{exceptionId}/notes/{noteId}")]
+    public async Task<ActionResult> PatchNote(int exceptionId, int noteId, [FromBody] PatchNoteRequest request)
+    {
+        var note = request.Note.Trim();
+
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            return BadRequest("Note is required.");
+        }
+
+        var exceptionNote = await _db.ExceptionNotes.FirstOrDefaultAsync(e => e.Id == noteId);
+        if (exceptionNote is null)
+        {
+            return NotFound("Note is not found.");
+        }
+
+        if (exceptionId != exceptionNote.ExceptionId)
+        {
+            return NotFound();
+        }
+        var actor = User.Identity?.Name ?? "unknown";
+
+
+        if ((actor != exceptionNote.Author) && !User.IsInRole("Admin"))
+        {
+            return Forbid();
+        }
+        // Only update LastModifiedBy
+        exceptionNote.LastModifiedBy = actor;
+
+        // Update the note and actor and Updated time
+        exceptionNote.Note = note;
+
+        var now = DateTime.UtcNow;
+        exceptionNote.LastModifiedAtUtc = now;
+
+        await _db.SaveChangesAsync();
+
         return NoContent();
     }
 
