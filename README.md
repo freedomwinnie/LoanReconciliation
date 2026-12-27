@@ -6,6 +6,12 @@ From the UI, users can also query a loan's current balance from LendFlow (a sepa
 
 All data is fictional seed data.
 
+## Live demo
+
+**https://demo.freedomwinnie.com** — log in with `User1` / `User123!`, or register your own account. Try the loan check with loan ID 1 (balance $12,000.00) and a different reported balance to create an exception.
+
+The demo runs on a small VPS behind Caddy (automatic HTTPS): the Angular build is served as static files, `/api` is reverse-proxied to the API container, and LendFlow runs alongside it. Both apps switch to SQLite for the demo via environment variables (`Database__Provider=Sqlite` with `EnsureCreated`, bypassing the SQL Server migrations; LendFlow via its database URL) — the same code runs on SQL Server / PostgreSQL locally, where the provider defaults are unchanged. Demo data resets by recreating the containers' volumes.
+
 ## Tech stack
 
 - **Backend:** C# / ASP.NET Core Web API (.NET 10 LTS), EF Core 10, SQL Server 2022, Scalar API docs in development
@@ -85,6 +91,7 @@ All endpoints except login and registration require an `Authorization: Bearer <t
 | GET | `/api/exceptions/{exceptionId}/notes` | Working notes for an exception, newest first; an exception with no notes returns an empty array | 200 / 401 / 404 exception not found |
 | POST | `/api/exceptions/{exceptionId}/notes` | Add a working note with JSON body `{ "note": "..." }` | 201 note created / 400 blank or over-long note / 401 / 404 exception not found |
 | DELETE | `/api/exceptions/{exceptionId}/notes/{noteId}` | Delete a working note (Admin only); a note that does not belong to the exception also returns 404 | 204 / 401 / 403 not an Admin / 404 note or exception not found |
+| PATCH | `/api/exceptions/{exceptionId}/notes/{noteId}` | Edit a working note with JSON body `{ "note": "..." }`; only the note's author or an Admin can edit. The author never changes — the editor is recorded separately as `lastModifiedBy` | 204 / 400 blank note / 401 / 403 not the author or an Admin / 404 note or exception not found |
 | POST | `/api/exceptions/check` | Compare a reported balance against LendFlow's calculated balance; JSON body `{ "loanId": 1, "reportedBalanceCents": 1190000 }`. Creates an exception only on a non-zero difference | 201 exception created / 200 balances match, nothing created / 401 / 404 loan not found in LendFlow / 502 upstream failure, no exception created |
 | GET | `/api/loans/{id}` | Current LendFlow balance for a loan, converted to integer cents | 200 / 401 / 404 loan not found / 502 upstream failure |
 

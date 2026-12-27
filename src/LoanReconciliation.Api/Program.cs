@@ -13,8 +13,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+
+// Read the db setting from config
+var provider = builder.Configuration["Database:Provider"];
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    {
+        if (provider == "Sqlite") options.UseSqlite(builder.Configuration.GetConnectionString("SqliteConnection"));
+        else options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"));
+    });
+
 
 builder.Services.AddScoped<LendFlowClient>();
 
@@ -53,7 +61,10 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
-app.UseHttpsRedirection();
+if (app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseCors("AllowFrontend");
 
@@ -66,10 +77,19 @@ app.MapControllers();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    if (db.Database.IsRelational())
+
+    if (provider == "Sqlite")
     {
-        db.Database.Migrate();
+        db.Database.EnsureCreated();
     }
+    else
+    {
+        if (db.Database.IsRelational())
+        {
+            db.Database.Migrate();
+        }
+    }
+
 
 }
 

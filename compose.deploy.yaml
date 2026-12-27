@@ -1,0 +1,31 @@
+services:
+  api:
+    image: loanreconciliation-api:latest
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_URLS: "http://+:8080"
+      Database__Provider: "Sqlite"
+      ConnectionStrings__SqliteConnection: "Data Source=/data/loanreconciliation.db"
+      LendFlow__BaseUrl: "http://lendflow:8000"
+      Jwt__Key: ${JWT_KEY}
+    ports:
+      - "127.0.0.1:5140:8080"
+    volumes:
+      - api-data:/data
+    mem_limit: 256m
+    depends_on:
+      - lendflow
+
+  lendflow:
+    image: lendflow:latest
+    restart: unless-stopped
+    command: ["sh", "-c", "python init_db.py && python -m uvicorn api:app --host 0.0.0.0 --port 8000"]
+    environment:
+      LENDFLOW_DATABASE_URL: "sqlite:////data/lendflow.db"
+    volumes:
+      - lendflow-data:/data
+    mem_limit: 128m
+
+volumes:
+  api-data:
+  lendflow-data:
