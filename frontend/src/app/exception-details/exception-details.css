@@ -11,5 +11,10 @@ mat-chip.resolved {
   color: var(--status-resolved-fg);
 }
 mat-card, mat-card-header{ margin-bottom: 16px; }
+
 .note-cell {white-space: pre-line;}
+
+.edit-buttons {display: flex; gap: 18px;}
+
+.error {color:red}
 

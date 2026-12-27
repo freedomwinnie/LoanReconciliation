@@ -126,9 +126,26 @@
         </td>
       </ng-container>
 
+      <ng-container matColumnDef="noteModifier">
+        <th mat-header-cell *matHeaderCellDef>Modified by</th>
+        <td mat-cell *matCellDef="let e" class="note-cell">
+          {{ e.lastModifiedBy }}
+        </td>
+      </ng-container>
+      <ng-container matColumnDef="author">
+        <th mat-header-cell *matHeaderCellDef>Author</th>
+        <td mat-cell *matCellDef="let e" class="note-cell">
+          {{ e.author }}
+        </td>
+      </ng-container>
+
       <ng-container matColumnDef="actions">
         <th mat-header-cell *matHeaderCellDef></th>
         <td mat-cell *matCellDef="let e">
+          @if (canEditNote(e)) {
+            <button mat-button [] (click)="editNote(e)" [disabled]="editing()">Edit</button>
+          }
+
           @if (role() === 'Admin') {
             <button mat-button [] (click)="deleteNotes(e.id)">Delete</button>
           }
@@ -143,10 +160,17 @@
     <mat-label>Note</mat-label>
     <textarea matInput [ngModel]="noteText()" (ngModelChange)="noteText.set($event)"></textarea>
   </mat-form-field>
-  <div>
-    <button mat-flat-button (click)="postNotes()" [disabled]="submitting()">Add note</button>
-  </div>
-}
-@if (error()) {
-  <p class="error">{{ error() }}</p>
+  @if (error()) {
+    <h3 class="error">{{ error() }}</h3>
+  }
+  @if (editing()) {
+    <div class="edit-buttons">
+      <button mat-flat-button (click)="patchNotes()" [disabled]="submitting()">Submit</button>
+      <button mat-flat-button (click)="cancelEdit()" [disabled]="submitting()">Cancel</button>
+    </div>
+  } @else {
+    <div>
+      <button mat-flat-button (click)="postNotes()" [disabled]="submitting()">Add note</button>
+    </div>
+  }
 }

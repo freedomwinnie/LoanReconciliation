@@ -3,4 +3,7 @@ export interface ExceptionNote {
   exceptionId: number;
   createdAtUtc: string;
   note: string;
+  author: string;
+  lastModifiedBy: string;
+  lastModifiedAtUtc: string;
 }

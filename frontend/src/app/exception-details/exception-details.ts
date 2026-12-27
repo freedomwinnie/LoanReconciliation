@@ -14,7 +14,6 @@ import { MatInputModule } from '@angular/material/input';
 import { AuditRecord } from '../auditRecord';
 import { MatTable, MatColumnDef, MatHeaderCell, MatHeaderCellDef, MatCell, MatCellDef } from '@angular/material/table';
 import { MatTableModule } from '@angular/material/table';
-
 @Component({
   imports: [
     FormsModule,
@@ -53,10 +52,16 @@ export class ExceptionDetails {
   noteText = signal<string | null>(null);
   role = signal<string | null>(null);
   actor = signal<string | null>(null);
+  noteAuthor = signal<string | null>(null);
+  noteModifier = signal<string | null>(null);
+  editingId = signal<number | null>(null);
+  editing = signal(false);
+  exceptionId = signal<number | null>(null);
+  username = signal(localStorage.getItem('username'));
 
   // Audit record fields
   auditDisplayedColumns = ['id', 'exceptionId', 'createdAtUtc', 'note', 'actor', 'status'];
-  noteDisplayColumns = ['id', 'exceptionId', 'createdAtUtc', 'note', 'actions'];
+  noteDisplayColumns = ['id', 'exceptionId', 'createdAtUtc', 'author', 'note', 'noteModifier', 'actions'];
 
   constructor() {
     const id = Number(this.router.snapshot.paramMap.get('id'));
@@ -65,6 +70,26 @@ export class ExceptionDetails {
 
   formatCents(cents: number): string {
     return new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(cents / 100);
+  }
+
+  canEditNote(note: ExceptionNote): Boolean {
+    const username = this.username();
+    return this.role() === 'Admin' || (username !== null && note.author === username);
+  }
+
+  editNote(exceptionNote: ExceptionNote) {
+    this.error.set(null);
+    this.editingId.set(exceptionNote.id);
+    this.exceptionId.set(exceptionNote.exceptionId);
+    this.noteText.set(exceptionNote.note);
+    this.editing.set(true);
+  }
+
+  cancelEdit() {
+    this.error.set(null);
+    this.editingId.set(null);
+    this.noteText.set(null);
+    this.editing.set(false);
   }
 
   getNotes() {
@@ -109,6 +134,7 @@ export class ExceptionDetails {
           this.noteMessage.set('Note created');
           this.noteText.set('');
           this.getNotes();
+          this.noteAuthor.set(localStorage.getItem('username'));
         }
         this.submitting.set(false);
       },
@@ -148,6 +174,48 @@ export class ExceptionDetails {
           this.error.set('The Exception is not found.');
         } else {
           this.error.set('Failed to delete the note');
+        }
+        this.submitting.set(false);
+      },
+    });
+  }
+
+  patchNotes() {
+    var noteId = this.editingId();
+    var exceptionId = this.exceptionId();
+    if (!noteId || !exceptionId) {
+      return;
+    }
+    const note = this.noteText()?.trim();
+
+    if (!note || note === '') {
+      this.error.set('Note is required');
+      return;
+    }
+
+    this.error.set(null);
+    this.submitting.set(true);
+
+    this.api.patchNotes(exceptionId, noteId, note).subscribe({
+      next: (data) => {
+        this.noteMessage.set('Note is updated');
+        this.submitting.set(false);
+        this.noteModifier.set(localStorage.getItem('username'));
+        this.editing.set(false);
+        this.editingId.set(null);
+        this.exceptionId.set(null);
+        this.noteText.set('');
+        this.getNotes(); //Refresh
+      },
+      error: (e: HttpErrorResponse) => {
+        if (e.status === 404) {
+          this.error.set('Note is not found.');
+        } else if (e.status === 400) {
+          this.error.set('Note text is required.');
+        } else if (e.status === 403) {
+          this.error.set('Only Admin or Author can update the note.');
+        } else {
+          this.error.set('Failed to update the note.');
         }
         this.submitting.set(false);
       },

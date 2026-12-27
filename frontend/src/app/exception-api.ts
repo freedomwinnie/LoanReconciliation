@@ -57,4 +57,8 @@ export class ExceptionApi {
   deleteNotes(exceptionId: number, noteId: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${exceptionId}/notes/${noteId}`);
   }
+
+  patchNotes(exceptionId: number, noteId: number, note: string): Observable<void> {
+    return this.http.patch<void>(`${this.baseUrl}/${exceptionId}/notes/${noteId}`, { note: note });
+  }
 }
