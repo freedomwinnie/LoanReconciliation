@@ -15,4 +15,5 @@ public class ReconciliationException
     // New fileds - ReOpenedAtUtc, ReOpenedNote
     public string? ReopenedNote { get; set; }
     public DateTime? ReopenedAtUtc { get; set; }
+    public int Version { get; set; }
 }

@@ -149,12 +149,21 @@ public class ExceptionsController : ControllerBase
         exception.Status = ExceptionStatus.Resolved;
         exception.ResolvedAtUtc = now;
         exception.ResolutionNote = note;
+        exception.Version++;
 
         var actor = User.Identity?.Name ?? "unknown";
         //use AddAudit
         AddAudit(exception.Id, AuditAction.Resolved, note, now, actor);
+        try
+        {
+            _db.Entry(exception).Property(e => e.Version).OriginalValue = request.Version;
+            await _db.SaveChangesAsync();
 
-        await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict();
+        }
 
         return Ok(exception);
     }
@@ -190,11 +199,21 @@ public class ExceptionsController : ControllerBase
         //Clear previous Resolution Note and time
         exception.ResolutionNote = null;
         exception.ResolvedAtUtc = null;
+        exception.Version++;
 
         var actor = User.Identity?.Name ?? "unknown";
 
         AddAudit(exception.Id, AuditAction.Reopened, note, now, actor);
-        await _db.SaveChangesAsync();
+        try
+        {
+            _db.Entry(exception).Property(e => e.Version).OriginalValue = request.Version;
+            await _db.SaveChangesAsync();
+
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict();
+        }
 
         return Ok(exception);
     }

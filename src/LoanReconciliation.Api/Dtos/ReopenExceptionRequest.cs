@@ -7,4 +7,6 @@ public class ReopenExceptionRequest
     [Required]
     [StringLength(1000)]
     public required string Note { get; set; }
+    [Required]
+    public required int Version { get; set; }
 }

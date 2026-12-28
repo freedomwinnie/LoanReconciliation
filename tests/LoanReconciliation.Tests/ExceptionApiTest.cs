@@ -76,15 +76,23 @@ public class ExceptionApiTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         var body = await response.Content.ReadAsStringAsync();
-        Assert.Contains(""""status":"Open"""", body);
+        Assert.Contains(""""status":"Resolved"""", body);
     }
 
     [Fact]
     public async Task Resolve_OpenException_ReturnsOk()
     {
         using var client = await CreateAuthenticatedClientAsync();
+        //Need to check the current Version
+        var exception = await client.GetAsync("api/exceptions/1");
 
-        var response = await client.PostAsJsonAsync("/api/exceptions/1/resolve", new { note = "Verified" });
+        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        jsonOptions.Converters.Add(new JsonStringEnumConverter());
+
+        var result = await exception.Content.ReadFromJsonAsync<ReconciliationException>(jsonOptions);
+        var version = result!.Version;
+
+        var response = await client.PostAsJsonAsync("/api/exceptions/1/resolve", new { note = "Verified", version });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -97,8 +105,15 @@ public class ExceptionApiTests : IClassFixture<CustomWebApplicationFactory>
     public async Task Resolve_BlankNote_ReturnsBadRequest()
     {
         using var client = await CreateAuthenticatedClientAsync();
+        var exception = await client.GetAsync("api/exceptions/1");
 
-        var response = await client.PostAsJsonAsync("/api/exceptions/2/resolve", new { note = " " });
+        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        jsonOptions.Converters.Add(new JsonStringEnumConverter());
+
+        var result = await exception.Content.ReadFromJsonAsync<ReconciliationException>(jsonOptions);
+        var version = result!.Version;
+
+        var response = await client.PostAsJsonAsync("/api/exceptions/2/resolve", new { note = " ", version });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
@@ -106,8 +121,35 @@ public class ExceptionApiTests : IClassFixture<CustomWebApplicationFactory>
     public async Task Resolve_AlreaydResolved_ReturnsConflict()
     {
         using var client = await CreateAuthenticatedClientAsync();
+        var exception = await client.GetAsync("api/exceptions/1");
 
-        var response = await client.PostAsJsonAsync("/api/exceptions/3/resolve", new { note = "Verified again" });
+        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        jsonOptions.Converters.Add(new JsonStringEnumConverter());
+
+        var result = await exception.Content.ReadFromJsonAsync<ReconciliationException>(jsonOptions);
+        var version = result!.Version;
+
+        var response = await client.PostAsJsonAsync("/api/exceptions/3/resolve", new { note = "Verified again", version });
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+
+    }
+
+    [Fact]
+    public async Task Resolve_ThenReopenWithOldVersion_ReturnsConflict()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+        var exceptionId = 2;
+        var exception = await client.GetAsync($"api/exceptions/{exceptionId}");
+
+        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        jsonOptions.Converters.Add(new JsonStringEnumConverter());
+
+        var result = await exception.Content.ReadFromJsonAsync<ReconciliationException>(jsonOptions);
+        var version = result!.Version;
+
+        await client.PostAsJsonAsync($"/api/exceptions/{exceptionId}/resolve", new { note = "Verified again", version });
+        //Use the old version to reopen it
+        var response = await client.PostAsJsonAsync($"/api/exceptions/{exceptionId}/reopen", new { note = "Test", version });
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
 
     }

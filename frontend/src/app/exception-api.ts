@@ -30,12 +30,12 @@ export class ExceptionApi {
     return this.http.get<ReconciliationException>(`${this.baseUrl}/${id}`);
   }
 
-  resolve(id: number, note: string): Observable<ReconciliationException> {
-    return this.http.post<ReconciliationException>(`${this.baseUrl}/${id}/resolve`, { note: note });
+  resolve(id: number, note: string, version: number): Observable<ReconciliationException> {
+    return this.http.post<ReconciliationException>(`${this.baseUrl}/${id}/resolve`, { note: note, version: version });
   }
 
-  reopen(id: number, note: string): Observable<ReconciliationException> {
-    return this.http.post<ReconciliationException>(`${this.baseUrl}/${id}/reopen`, { note: note });
+  reopen(id: number, note: string, version: number): Observable<ReconciliationException> {
+    return this.http.post<ReconciliationException>(`${this.baseUrl}/${id}/reopen`, { note: note, version: version });
   }
 
   check(loanId: number, reportedBalanceCents: number): Observable<CheckLoanResponse> {

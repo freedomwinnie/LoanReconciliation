@@ -17,7 +17,7 @@ The demo runs on a small VPS behind Caddy (automatic HTTPS): the Angular build i
 - **Backend:** C# / ASP.NET Core Web API (.NET 10 LTS), EF Core 10, SQL Server 2022, Scalar API docs in development
 - **Frontend:** Angular 22 (standalone components, signals), Angular Material, NgRx for list-page state, nginx in the container build
 - **Infrastructure:** Docker Compose (SQL Server + API + web), multi-stage Dockerfiles
-- **Tests:** xUnit (52 backend tests), Vitest (12 frontend tests)
+- **Tests:** xUnit (58 backend tests), Vitest (12 frontend tests)
 
 ## Quick start (Docker)
 
@@ -85,8 +85,8 @@ All endpoints except login and registration require an `Authorization: Bearer <t
 | POST | `/api/auth/login` | Log in with JSON body `{ "username": "...", "password": "..." }`; returns `{ token, expiresAtUtc, username, role }` | 200 / 400 blank username or password / 401 invalid username or password |
 | GET | `/api/exceptions` | Paged list of exceptions; optional `?status=Open` or `?status=Resolved` filter, `?page=1&pageSize=10` pagination. Returns `{ items, totalCount, page, pageSize }` | 200; 400 for an invalid status value or `pageSize` outside 1-100; 401 no/invalid token |
 | GET | `/api/exceptions/{id}` | Single exception, including computed `differenceCents` | 200 / 401 / 404 |
-| POST | `/api/exceptions/{id}/resolve` | Resolve with JSON body `{ "note": "..." }` | 200 / 400 blank or over-long note / 401 / 404 / 409 already resolved |
-| POST | `/api/exceptions/{id}/reopen` | Reopen a resolved exception with JSON body `{ "note": "..." }`; clears the resolution fields, history stays in the audit table | 200 / 400 blank or over-long note / 401 / 404 / 409 already open |
+| POST | `/api/exceptions/{id}/resolve` | Resolve with JSON body `{ "note": "...", "version": 0 }`, where `version` is the exception's current version from the detail response (optimistic concurrency) | 200 / 400 blank or over-long note / 401 / 404 / 409 already resolved or stale version |
+| POST | `/api/exceptions/{id}/reopen` | Reopen a resolved exception with JSON body `{ "note": "...", "version": 1 }`; clears the resolution fields, history stays in the audit table | 200 / 400 blank or over-long note / 401 / 404 / 409 already open or stale version |
 | GET | `/api/exceptions/{exceptionId}/audit` | Audit history for an exception, newest first; an exception with no audit records returns an empty array | 200 / 401 / 404 exception not found |
 | GET | `/api/exceptions/{exceptionId}/notes` | Working notes for an exception, newest first; an exception with no notes returns an empty array | 200 / 401 / 404 exception not found |
 | POST | `/api/exceptions/{exceptionId}/notes` | Add a working note with JSON body `{ "note": "..." }` | 201 note created / 400 blank or over-long note / 401 / 404 exception not found |
@@ -98,7 +98,7 @@ All endpoints except login and registration require an `Authorization: Bearer <t
 ## Tests
 
 ```powershell
-dotnet test          # backend: 36 unit + 16 integration tests
+dotnet test          # backend: 36 unit + 22 integration tests
 cd frontend
 ng.cmd test          # frontend: 12 Vitest tests
 ```
@@ -111,6 +111,7 @@ Backend unit tests call the controllers directly against an EF Core InMemory dat
 - **Derived values are not stored.** `DifferenceCents` is a computed property, excluded from the database mapping. One source of truth, no redundant column to drift out of sync.
 - **Current state vs. history.** `Exceptions` holds current state; `AuditRecords` is an append-only history table. The foreign key uses `DeleteBehavior.Restrict`, so an exception with audit history cannot be deleted. Reopening clears the resolution fields on the exception because the audit record already holds that note and time as history.
 - **Atomic status changes.** The status update and audit insert commit in a single `SaveChanges` transaction. A repeat resolve or reopen returns 409 Conflict (the request is valid but conflicts with current state), distinct from 400 for a malformed request.
+- **Optimistic concurrency.** Each exception carries an integer `Version` concurrency token (chosen over SQL Server rowversion so the SQLite demo behaves identically). Resolve/reopen must send the version the client saw; EF puts it in the UPDATE's WHERE clause, and a stale version affects zero rows and returns 409 instead of silently overwriting someone else's change.
 - **DTO at the boundary.** The resolve, reopen, and check endpoints accept dedicated request DTOs with validation attributes, preventing over-posting and keeping the API contract separate from the entity.
 - **Upstream integration and failure handling.** Loan balances come from LendFlow through a dedicated `LendFlowClient` service; its base URL is configuration (`appsettings.json` locally, a Compose environment variable in containers), not code. Failures are handled in three layers — transport errors and timeouts, upstream status codes, and invalid payloads — and all map to 502 without creating an exception: an upstream outage must never fabricate reconciliation data. LendFlow's decimal balance is converted to integer cents exactly, never through `double`; sub-cent precision is rejected as an upstream data error rather than silently truncated. Repeat checks are append-only: each check with a difference records a new exception, keeping every reconciliation event traceable.
 - **Server-side pagination.** The list endpoint pages in the database with `Skip`/`Take` and returns `totalCount` alongside the page, so the client only downloads one page. `pageSize` is capped at 100 to prevent pulling the whole table through the API.
@@ -138,7 +139,6 @@ compose.yaml                   sqlserver + api + web orchestration
 
 ## Known limitations and next steps
 
-- Concurrent resolves are not yet guarded by optimistic concurrency; sequential duplicate resolves return 409, but two simultaneous requests could both pass the Open check. Planned fix: a rowversion token or conditional update.
 - Login and registration have no rate limiting or account lockout, so passwords can be retried indefinitely; a production deployment would add throttling. Registration returning 409 for a taken username also reveals that the account exists, the usual sign-up trade-off (login itself stays generic).
 - JWTs cannot be revoked before their 1-hour expiry (no blacklist or refresh-token flow); logging out only discards the token on the client.
 - Responses return the entity directly; a response DTO would decouple the contract further.

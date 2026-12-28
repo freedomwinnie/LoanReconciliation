@@ -175,7 +175,7 @@ public class ExceptionsControllerTests
         using var context = CreateContext();
         var controller = CreateController(context);
 
-        var result = await controller.Resolve(1, new ResolveExceptionRequest { Note = "Verified with servicing team." });
+        var result = await controller.Resolve(1, new ResolveExceptionRequest { Note = "Verified with servicing team.", Version = 0 });
         var ok = Assert.IsType<OkObjectResult>(result.Result);
 
         var exception = Assert.IsAssignableFrom<ReconciliationException>(ok.Value);
@@ -195,7 +195,7 @@ public class ExceptionsControllerTests
         using var context = CreateContext();
         var controller = CreateController(context);
 
-        var result = await controller.Reopen(3, new ReopenExceptionRequest { Note = "Further investigation needed." });
+        var result = await controller.Reopen(3, new ReopenExceptionRequest { Note = "Further investigation needed.", Version = 0 });
         var ok = Assert.IsType<OkObjectResult>(result.Result);
 
         var exception = Assert.IsAssignableFrom<ReconciliationException>(ok.Value);
@@ -219,7 +219,7 @@ public class ExceptionsControllerTests
         using var context = CreateContext();
         var controller = CreateController(context);
 
-        var result = await controller.Resolve(3, new ResolveExceptionRequest { Note = "Verified with servicing team." });
+        var result = await controller.Resolve(3, new ResolveExceptionRequest { Note = "Verified with servicing team.", Version = 0 });
         var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
 
         Assert.IsType<string>(conflict.Value);
@@ -234,7 +234,7 @@ public class ExceptionsControllerTests
         using var context = CreateContext();
         var controller = CreateController(context);
 
-        var result = await controller.Reopen(1, new ReopenExceptionRequest { Note = "Further investigation needed." });
+        var result = await controller.Reopen(1, new ReopenExceptionRequest { Note = "Further investigation needed.", Version = 0 });
         var conflict = Assert.IsType<ConflictObjectResult>(result.Result);
 
         Assert.IsType<string>(conflict.Value);
@@ -249,7 +249,7 @@ public class ExceptionsControllerTests
         using var context = CreateContext();
         var controller = CreateController(context);
 
-        var result = await controller.Resolve(999, new ResolveExceptionRequest { Note = "Verified with servicing team." });
+        var result = await controller.Resolve(999, new ResolveExceptionRequest { Note = "Verified with servicing team.", Version = 0 });
         Assert.IsType<NotFoundResult>(result.Result);
 
         var number = await context.AuditRecords.CountAsync();
@@ -262,7 +262,7 @@ public class ExceptionsControllerTests
         using var context = CreateContext();
         var controller = CreateController(context);
 
-        var result = await controller.Reopen(999, new ReopenExceptionRequest { Note = "Further investigation needed." });
+        var result = await controller.Reopen(999, new ReopenExceptionRequest { Note = "Further investigation needed.", Version = 0 });
         Assert.IsType<NotFoundResult>(result.Result);
 
         var number = await context.AuditRecords.CountAsync();
@@ -275,7 +275,7 @@ public class ExceptionsControllerTests
         using var context = CreateContext();
         var controller = CreateController(context);
 
-        var result = await controller.Resolve(2, new ResolveExceptionRequest { Note = " " });
+        var result = await controller.Resolve(2, new ResolveExceptionRequest { Note = " ", Version = 0 });
         Assert.IsType<BadRequestObjectResult>(result.Result);
 
         var number = await context.AuditRecords.CountAsync();
@@ -288,7 +288,7 @@ public class ExceptionsControllerTests
         using var context = CreateContext();
         var controller = CreateController(context);
 
-        var result = await controller.Reopen(2, new ReopenExceptionRequest { Note = " " });
+        var result = await controller.Reopen(2, new ReopenExceptionRequest { Note = " ", Version = 0 });
         Assert.IsType<BadRequestObjectResult>(result.Result);
 
         var number = await context.AuditRecords.CountAsync();

@@ -151,6 +151,10 @@ namespace LoanReconciliation.Api.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
 
                     b.ToTable("Exceptions");
@@ -163,7 +167,8 @@ namespace LoanReconciliation.Api.Migrations
                             CreatedAtUtc = new DateTime(2026, 12, 15, 9, 0, 0, 0, DateTimeKind.Utc),
                             LoanId = 101,
                             ReportedBalanceCents = 1196000L,
-                            Status = "Open"
+                            Status = "Open",
+                            Version = 0
                         },
                         new
                         {
@@ -172,7 +177,8 @@ namespace LoanReconciliation.Api.Migrations
                             CreatedAtUtc = new DateTime(2026, 12, 15, 9, 0, 1, 0, DateTimeKind.Utc),
                             LoanId = 102,
                             ReportedBalanceCents = 1196000L,
-                            Status = "Open"
+                            Status = "Open",
+                            Version = 0
                         },
                         new
                         {
@@ -183,7 +189,8 @@ namespace LoanReconciliation.Api.Migrations
                             ReportedBalanceCents = 1191980L,
                             ResolutionNote = "Reported balance included a pending payment; Verified and closed.",
                             ResolvedAtUtc = new DateTime(2026, 12, 15, 10, 0, 0, 0, DateTimeKind.Utc),
-                            Status = "Resolved"
+                            Status = "Resolved",
+                            Version = 0
                         });
                 });
 

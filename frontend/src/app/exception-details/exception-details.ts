@@ -236,7 +236,7 @@ export class ExceptionDetails {
     this.submitting.set(true);
     this.error.set(null);
 
-    this.api.reopen(current.id, reopenNote).subscribe({
+    this.api.reopen(current.id, reopenNote, current.version).subscribe({
       next: (data) => {
         this.exception.set(data);
         this.submitting.set(false);
@@ -268,7 +268,7 @@ export class ExceptionDetails {
     this.submitting.set(true);
     this.error.set(null);
 
-    this.api.resolve(current.id, resolutionNote).subscribe({
+    this.api.resolve(current.id, resolutionNote, current.version).subscribe({
       next: (data) => {
         this.exception.set(data);
         this.submitting.set(false);

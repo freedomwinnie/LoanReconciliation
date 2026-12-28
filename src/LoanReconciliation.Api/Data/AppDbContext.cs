@@ -104,6 +104,8 @@ public class AppDbContext : DbContext
 
             entity.Ignore(e => e.DifferenceCents);
 
+            entity.Property(e => e.Version).IsConcurrencyToken();
+
             entity.HasData(
                 new ReconciliationException
                 {
