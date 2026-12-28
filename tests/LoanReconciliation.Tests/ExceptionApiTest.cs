@@ -126,9 +126,117 @@ public class ExceptionApiTests : IClassFixture<CustomWebApplicationFactory>
     {
         using var client = await CreateAuthenticatedClientAsync();
         var response = await client.DeleteAsync("/api/exceptions/2/notes/1");
-
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
 
+    [Fact]
+    public async Task Patch_AuthorUpdates_ReturnsNoContent()
+    {
+        // Register a new user, login, get the token, post a note
+        // Then update the note
+        var client = await CreateAuthenticatedClientAsync();
 
+        var note = "Testing";
+        var exceptionId = 2;
+        var postNote = await client.PostAsJsonAsync($"/api/exceptions/{exceptionId}/notes", new PostNoteRequest { Note = note });
+
+        var exceptionNoteResponse = await postNote.Content.ReadFromJsonAsync<PostNoteResponse>();
+        var noteId = exceptionNoteResponse.ExceptionNote.Id;
+        var newNote = "Testing again";
+        var patchResponse = await client.PatchAsJsonAsync($"/api/exceptions/{exceptionId}/notes/{noteId}", new PatchNoteRequest { Note = newNote });
+
+        Assert.Equal(HttpStatusCode.NoContent, patchResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Patch_NonAuthorUpdates_ReturnsForbidden()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+
+        var note = "Testing";
+        var exceptionId = 2;
+        var postNote = await client.PostAsJsonAsync($"/api/exceptions/{exceptionId}/notes", new PostNoteRequest { Note = note });
+
+        var exceptionNoteResponse = await postNote.Content.ReadFromJsonAsync<PostNoteResponse>();
+        var noteId = exceptionNoteResponse.ExceptionNote.Id;
+        var newNote = "Testing again";
+
+        // Use another user to update
+        using var client2 = await CreateAuthenticatedClientAsync();
+        var patchResponse = await client2.PatchAsJsonAsync($"/api/exceptions/{exceptionId}/notes/{noteId}", new PatchNoteRequest { Note = newNote });
+
+        Assert.Equal(HttpStatusCode.Forbidden, patchResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Patch_AdminUpdates_ThenAuthorUpdates_ReturnsNoContent()
+    {
+        using var client = await CreateAuthenticatedClientAsync();
+
+        var note = "Testing";
+        var exceptionId = 2;
+        var postNote = await client.PostAsJsonAsync($"/api/exceptions/{exceptionId}/notes", new PostNoteRequest { Note = note });
+
+        var exceptionNoteResponse = await postNote.Content.ReadFromJsonAsync<PostNoteResponse>();
+        var noteId = exceptionNoteResponse.ExceptionNote.Id;
+        var newNote = "Testing again";
+
+        // Use seed Admin user to update
+        using var client2 = _factory.CreateClient();
+        var username2 = "Admin1";
+        var password2 = "Admin123!";
+
+        var jsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        jsonOptions.Converters.Add(new JsonStringEnumConverter());
+
+        var response2 = await client2.PostAsJsonAsync("/api/auth/login", new LoginRequest { Username = username2, Password = password2 });
+
+        var login2 = await response2.Content.ReadFromJsonAsync<LoginResponse>(jsonOptions);
+
+        client2.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", login2!.Token);
+
+        var patchResponse = await client2.PatchAsJsonAsync($"/api/exceptions/{exceptionId}/notes/{noteId}", new PatchNoteRequest { Note = newNote });
+
+        Assert.Equal(HttpStatusCode.NoContent, patchResponse.StatusCode);
+
+        var patchResponse2 = await client.PatchAsJsonAsync($"/api/exceptions/{exceptionId}/notes/{noteId}", new PatchNoteRequest { Note = note });
+        Assert.Equal(HttpStatusCode.NoContent, patchResponse2.StatusCode);
+
+    }
+
+    [Fact]
+    public async Task Patch_NoNote_ReturnsBadRequest()
+    {
+        var client = await CreateAuthenticatedClientAsync();
+
+        var note = "Testing";
+        var exceptionId = 2;
+        var postNote = await client.PostAsJsonAsync($"/api/exceptions/{exceptionId}/notes", new PostNoteRequest { Note = note });
+
+        var exceptionNoteResponse = await postNote.Content.ReadFromJsonAsync<PostNoteResponse>();
+        var noteId = exceptionNoteResponse.ExceptionNote.Id;
+        var newNote = "";
+        var patchResponse = await client.PatchAsJsonAsync($"/api/exceptions/{exceptionId}/notes/{noteId}", new PatchNoteRequest { Note = newNote });
+
+        Assert.Equal(HttpStatusCode.BadRequest, patchResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Patch_DifferentExceptionId_ReturnsNotFound()
+    {
+
+        using var client = await CreateAuthenticatedClientAsync();
+
+        var note = "Testing";
+        var exceptionId = 2;
+        var postNote = await client.PostAsJsonAsync($"/api/exceptions/{exceptionId}/notes", new PostNoteRequest { Note = note });
+
+        var exceptionNoteResponse = await postNote.Content.ReadFromJsonAsync<PostNoteResponse>();
+        var noteId = exceptionNoteResponse.ExceptionNote.Id;
+        var newNote = "Testing again";
+        var newExceptionId = 3;
+        var patchResponse = await client.PatchAsJsonAsync($"/api/exceptions/{newExceptionId}/notes/{noteId}", new PatchNoteRequest { Note = newNote });
+
+        Assert.Equal(HttpStatusCode.NotFound, patchResponse.StatusCode);
     }
 }
