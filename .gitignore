@@ -9,4 +9,4 @@ frontend/dist/
 /Local Docs/
 *.db*
 
-images.tar
+*.tar
