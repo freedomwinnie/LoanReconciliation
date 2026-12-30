@@ -246,7 +246,7 @@ export class ExceptionDetails {
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 409) {
-          this.error.set('This exception is already open.');
+          this.error.set('This record has been modified. Please refresh and review the latest changes.');
         } else {
           this.error.set('Failed to reopen the exception.');
         }
@@ -278,7 +278,7 @@ export class ExceptionDetails {
       },
       error: (e: HttpErrorResponse) => {
         if (e.status === 409) {
-          this.error.set('The exception has already been resolved.');
+          this.error.set('This record has been modified. Please refresh and review the latest changes.');
         } else {
           this.error.set('Failed to resolve the exception');
         }

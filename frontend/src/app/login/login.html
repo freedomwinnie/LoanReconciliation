@@ -25,8 +25,9 @@
         </button>
       </mat-form-field>
     </div>
-    <div>
+    <div class="login-buttons">
       <button mat-flat-button (click)="login()" [disabled]="checking()">Login</button>
+      <button mat-flat-button (click)="demoLogin()" [disabled]="checking()">Demo Login</button>
     </div>
     <div>
       <p>No account? <a mat-button routerLink="/signup">Sign up</a></p>

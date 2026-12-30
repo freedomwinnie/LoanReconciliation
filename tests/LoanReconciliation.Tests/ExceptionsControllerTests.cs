@@ -118,7 +118,7 @@ public class ExceptionsControllerTests
         var result = await controller.GetAll(null, 1, 2);
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var response = Assert.IsType<PagedResponse<ReconciliationException>>(ok.Value);
-        Assert.Equal(new[] { 1, 2 }, response.Items.Select(e => e.Id));
+        Assert.Equal(new[] { 3, 2 }, response.Items.Select(e => e.Id));
         Assert.Equal(3, response.TotalCount);
 
     }
@@ -132,7 +132,7 @@ public class ExceptionsControllerTests
         var result = await controller.GetAll(null, 2, 2);
         var ok = Assert.IsType<OkObjectResult>(result.Result);
         var response = Assert.IsType<PagedResponse<ReconciliationException>>(ok.Value);
-        Assert.Equal(new[] { 3 }, response.Items.Select(e => e.Id));
+        Assert.Equal(new[] { 1 }, response.Items.Select(e => e.Id));
         Assert.Equal(3, response.TotalCount);
 
     }

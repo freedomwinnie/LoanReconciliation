@@ -7,7 +7,14 @@
     <div class="check-form">
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Loan ID</mat-label>
-        <input matInput placeholder="Query current balance" type="number" [ngModel]="loanId()" (ngModelChange)="loanId.set($event)" />
+        <input
+          matInput
+          placeholder="Query current balance"
+          type="number"
+          [ngModel]="loanId()"
+          (ngModelChange)="onLoanIdChange($event)"
+          [disabled]="checking()"
+        />
       </mat-form-field>
       <button mat-flat-button (click)="queryBalance()" [disabled]="checking()">Query</button>
 
@@ -27,6 +34,7 @@
           [ngModel]="reportedBalance()"
           (ngModelChange)="reportedBalance.set($event)"
           step="0.01"
+          [disabled]="checking()"
         />
       </mat-form-field>
       <button mat-flat-button (click)="check()" [disabled]="checking()">Submit</button>

@@ -24,6 +24,7 @@ import { MatInput } from '@angular/material/input';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
+import { finalize } from 'rxjs';
 
 @Component({
   imports: [
@@ -139,21 +140,28 @@ export class ExceptionList {
     }
     this.checking.set(true);
 
-    this.loanApi.getLoanBalanceById(this.loanId()!).subscribe({
-      next: (data) => {
-        this.loanId.set(data.loanId);
-        this.currentBalance.set(data.balanceCents);
-        this.checking.set(false);
-        this.checkMessage.set(null);
-      },
-      error: (e: HttpErrorResponse) => {
-        this.currentBalance.set(null);
-        this.checkMessage.set(
-          e.status === 404 ? 'Loan not found.' : e.status === 502 ? 'Loan service is unavailable.' : 'Failed to load loan balance',
-        );
-        this.checking.set(false);
-      },
-    });
+    this.loanApi
+      .getLoanBalanceById(this.loanId()!)
+      .pipe(
+        finalize(() => {
+          this.reportedBalance.set(null);
+          this.checking.set(false);
+        }),
+      )
+      .subscribe({
+        next: (data) => {
+          this.loanId.set(data.loanId);
+          this.currentBalance.set(data.balanceCents);
+
+          this.checkMessage.set(null);
+        },
+        error: (e: HttpErrorResponse) => {
+          this.currentBalance.set(null);
+          this.checkMessage.set(
+            e.status === 404 ? 'Loan not found.' : e.status === 502 ? 'Loan service is unavailable.' : 'Failed to load loan balance',
+          );
+        },
+      });
   }
 
   onPage(event: PageEvent) {
@@ -164,5 +172,12 @@ export class ExceptionList {
         status: this.filter(),
       }),
     );
+  }
+
+  onLoanIdChange(id: number | null) {
+    this.loanId.set(id);
+    this.reportedBalance.set(null);
+    this.currentBalance.set(null);
+    this.checkMessage.set(null);
   }
 }

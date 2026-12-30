@@ -92,7 +92,7 @@ public class ExceptionsController : ControllerBase
             query = query.Where(e => e.Status == status);
         }
         var totalCount = await query.CountAsync();
-        var items = await query.OrderBy(e => e.Id).
+        var items = await query.OrderByDescending(e => e.Id).
                                 Skip((page - 1) * pageSize).
                                 Take(pageSize).
                                 ToListAsync();
