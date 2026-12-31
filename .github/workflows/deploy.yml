@@ -1,0 +1,77 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Backend tests
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Backend tests
+        run: dotnet test
+      # Frontend test
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend tests and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test -- --watch=false
+          npm run build
+        
+      # build api image and push it to GHCR
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{github.actor}}
+          password: ${{secrets.GITHUB_TOKEN}}
+
+      - name: Build and push api image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./src
+          file: ./src/Dockerfile
+          push: true
+          tags: ghcr.io/freedomwinnie/loanreconciliation-api:latest
+      
+      # Frontend static files scp to VPS
+      - name: Copy frontend dist to VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{secrets.VPS_HOST}}
+          username: ${{secrets.VPS_USER}}
+          key: ${{secrets.VPS_SSH_KEY}}
+          source: "frontend/dist/frontend/browser/*"
+          target: "/srv/loanreconciliation-web"
+          strip_components: 4
+      # SSH to VPS and up the new image and reload api
+      - name: Deploy api on VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{secrets.VPS_HOST}}
+          username: ${{secrets.VPS_USER}}
+          key: ${{secrets.VPS_SSH_KEY}}
+          script: |
+            set -e
+            cd /opt/demo
+            docker compose -f compose.deploy.yaml pull api
+            docker compose -f compose.deploy.yaml up -d --no-deps api
+            docker image prune -f
