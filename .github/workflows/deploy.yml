@@ -1,9 +1,15 @@
-name: Deploy
+name: Deploy to VPS
 
 on:
   push:
     branches: [main]
-
+    paths-ignore:
+      - ".github/workflows/deploy-azure-frontend.yml"
+      - "frontend/src/environments/environment.azure.ts"
+      - "frontend/public/staticwebapp.config.json"
+      - "**/*.md"
+  workflow_dispatch:
+  
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
